@@ -1,0 +1,11 @@
+Packing Steiner trees under terminal cut conditions, version 1.0.0
+
+Jesse VanNewkirk commissioned and directed the project. Gemini Neon and
+its agents developed the mathematics, Lean proofs and original manuscript.
+ChatGPT Astra assisted with research planning, review and editing.
+
+The Lean and build files are offered under the Apache License 2.0.
+The paper, figures and documentation are offered under CC BY 4.0.
+These grants apply only to rights the project can grant. Third-party
+materials retain their own terms. No exclusive rights in mathematical
+facts are asserted.

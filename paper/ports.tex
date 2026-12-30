@@ -1,0 +1,33 @@
+\begin{figure}[htbp]
+\centering\small
+\setlength{\unitlength}{1pt}
+\begin{picture}(406,132)
+\newcommand{\markat}[3]{\put(#1,#2){\makebox(0,0){$\bullet$}}\put(#1,#2){\makebox(0,0)[l]{\hspace{5pt}$#3$}}}
+\newcommand{\placeat}[3]{\put(#1,#2){\makebox(0,0){$#3$}}}
+\put(0,114){\makebox(170,12){(a) Nested shores}}
+\put(186,114){\makebox(90,12){(b) Inclusion tree}}
+\put(289,114){\makebox(117,12){(c) Terminals of $G_a$}}
+\put(1,5){\framebox(168,102){}}
+\placeat{23}{94}{X_r}\markat{15}{63}{s_0}\markat{15}{27}{s_1}
+\put(46,14){\framebox(114,84){}}
+\placeat{63}{85}{X_a}\markat{110}{85}{s}
+\put(54,22){\framebox(45,48){}}
+\put(107,22){\framebox(45,48){}}
+\placeat{76}{57}{X_b}\placeat{129}{57}{X_c}
+\put(68,36){\makebox(0,0){$\bullet$}}\put(85,36){\makebox(0,0){$\bullet$}}
+\put(121,36){\makebox(0,0){$\bullet$}}\put(138,36){\makebox(0,0){$\bullet$}}
+\put(231,88){\line(0,-1){20}}
+\qbezier(224,50)(215,41)(205,31)\qbezier(238,50)(247,41)(257,31)
+\put(223,88){\framebox(16,16){}}\placeat{231}{96}{r}
+\linethickness{1pt}\put(222,50){\framebox(18,18){}}\thinlines\placeat{231}{59}{a}
+\put(188,15){\framebox(16,16){}}\placeat{196}{23}{b}
+\put(258,15){\framebox(16,16){}}\placeat{266}{23}{c}
+\put(293,14){\framebox(109,84){}}
+\put(302,59){\framebox(22,22){}}\placeat{313}{70}{t_0}
+\markat{359}{70}{s}
+\put(314,24){\framebox(22,22){}}\placeat{325}{35}{t_b}
+\put(359,24){\framebox(22,22){}}\placeat{370}{35}{t_c}
+\end{picture}
+\caption{From tight shores to ports. The chosen root terminal $s_0$ lies outside every proper shore shown. At $a$, the exterior of $X_a$ contracts to $t_0$, and $X_b$ and $X_c$ contract to $t_b$ and $t_c$. The terminal $s$ remains. Filled dots represent original terminals. Lines in (b) indicate inclusion. Graph edges and non-terminals are omitted.}
+\label{fig:ports}
+\end{figure}

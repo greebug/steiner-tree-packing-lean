@@ -1,0 +1,1425 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\ind}[1]{\mathbf{1}[#1]}
+\newcommand{\Pind}{P_{\mathrm{indep}}}
+\newcommand{\Pbase}{P_{\mathrm{base}}}
+\newcommand{\Vtight}{V_{\mathrm{tight}}}
+\newcommand{\Wtight}{\mathcal{W}_{\mathrm{tight}}}
+\newcommand{\Fnt}{\mathcal{F}_{\mathrm{nt}}}
+\newcommand{\Tcut}{T_{\mathrm{cut}}}
+\newcommand{\Ctot}{C_{\mathrm{tot}}}
+\newcommand{\Cptot}{C'_{\mathrm{tot}}}
+\newcommand{\BLP}{B^{\mathrm{LP}}}
+\newcommand{\used}{\mathrm{used}}
+\newcommand{\defm}{\mathrm{def}}
+\newcommand{\Eact}{E_{\mathrm{act}}}
+\newcommand{\Uext}{U_{\mathrm{ext}}}
+\newcommand{\Bmax}{B_{\max}}
+\newcommand{\Xmin}{X_{\min}}
+\newcommand{\dcap}{d_{\mathrm{cap}}}
+\newcommand{\calE}{\mathcal{E}}
+\newcommand{\calF}{\mathcal{F}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calM}{\mathcal{M}}
+\newcommand{\calP}{\mathcal{P}}
+\newcommand{\calQ}{\mathcal{Q}}
+\newcommand{\calR}{\mathcal{R}}
+\newcommand{\code}[1]{{\small\nolinkurl{#1}}}
+
+\title{Packing Steiner trees under terminal cut conditions}
+\hypersetup{pdftitle={Packing Steiner trees under terminal cut conditions},pdfsubject={AI-generated research report on bounds for Kriesell's conjecture}}
+\author{\small Project initiated and coordinated by Jesse VanNewkirk\\
+\small Mathematical research, Lean proofs and initial manuscript by Gemini Neon\\
+\small Research planning, review and editing by ChatGPT Astra}
+\date{December 29, 2026\\ \small Research report awaiting independent human review}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Let $S$ be a nonempty set of vertices in a finite undirected multigraph. How large must every cut separating two terminals in $S$ be to guarantee $k$ edge-disjoint trees spanning $S$?
+We prove that six edges suffice for two trees. For $k\ge 3$, it suffices that every such cut have size at least the least odd integer greater than or equal to $124k/25$.
+These bounds improve on the sufficient conditions of West and Wu ($13$ for two trees) and DeVos, McDonald and Pivotto ($5k+4$ in general).
+The conjectured bound of $2k$ remains open.
+
+For two trees we contract a minimal tight shore and show that any packing on the contracted graph lifts across the cut. For larger packings, tight cuts at an odd bound form a laminar family after a root is fixed.
+We expand the resulting pieces one at a time, reserving unused edges at each cut for subsequent expansions.
+Weighted matroid rounding gives the least odd bound at least $5k$. A separate treatment of a vertex at which the rounding estimate can fail reduces the asymptotic coefficient to $4.96$.
+
+A companion Lean~4 development proves the packing bounds without external libraries.
+\end{abstract}
+
+%======================================================================
+\section{Introduction and Main Results}\label{sec:intro}
+%======================================================================
+
+Let $G$ be a finite undirected multigraph with distinct edge identities (allowing parallel edges and loops), and let $S \subseteq V(G)$ be a nonempty subset of \emph{terminals}; the remaining vertices $W := V(G) \setminus S$ are called \emph{Steiner} (or non-terminal) vertices. An \emph{$S$-Steiner tree} (or simply an \emph{$S$-tree}) in $G$ is a tree subgraph $T = (V(T), E(T))$ of $G$ satisfying $S \subseteq V(T)$. Different $S$-Steiner trees in a packing may share vertices and may use arbitrary Steiner vertices, but must be pairwise edge-disjoint (by edge identity). For a singleton terminal set $S = \{s\}$, we allow $k$ copies of the trivial $1$-vertex, $0$-edge tree $(\{s\}, \emptyset)$, which are vacuously pairwise edge-disjoint.
+
+The \emph{local terminal edge-connectivity} of $S$ in $G$ is
+\[
+  \lambda_G(S) \;:=\; \min\big\{d_G(X) : X \subsetneq V(G),\; 1 \le |X \cap S| \le |S| - 1\big\},
+\]
+with the convention $\lambda_G(S) := +\infty$ when $|S| = 1$. Equivalently, for $|S| \ge 2$, $\lambda_G(S) \ge \ell$ means that every edge-cut of $G$ with terminals on both shores contains at least $\ell$ edges, or by Menger's theorem that every pair of distinct terminals is joined by at least $\ell$ pairwise edge-disjoint paths in $G$.
+
+When $S = V(G)$, an $S$-Steiner tree is a spanning tree of $G$, and the classical packing theorem of Nash-Williams~\cite{NashWilliams1961} and Tutte~\cite{Tutte1961} shows that $\lambda_G(V(G)) \ge 2k$ guarantees $k$ pairwise edge-disjoint spanning trees. Extending this phenomenon to arbitrary terminal sets, Kriesell~\cite{Kriesell2003} proposed the following conjecture.
+
+\begin{conjecture}[Kriesell~\cite{Kriesell2003}]\label{conj:kriesell}
+Let $k \ge 1$ be an integer, let $G$ be a finite undirected multigraph, and let $S \subseteq V(G)$ be nonempty. If $\lambda_G(S) \ge 2k$, then $G$ contains $k$ pairwise edge-disjoint $S$-Steiner trees.
+\end{conjecture}
+
+\subsection{Prior Work}
+
+Kriesell~\cite{Kriesell2003} proved Conjecture~\ref{conj:kriesell} whenever every non-terminal vertex $v \in V(G) \setminus S$ has even degree (by Mader's splitting-off theorem~\cite{Mader1978} and Nash-Williams--Tutte); doubling every edge of a general multigraph immediately yields a half-integral (fractional) packing of $k$ Steiner trees whenever $\lambda_G(S) \ge 2k$ (see also~\cite{JMS2003,LiLiLau2006}). Kriesell~\cite{Kriesell2003} also established connectivity functions depending only on $|S|$ or $|V(G)\setminus S|$, building on~\cite{PetingiRodriguez2000}. Stronger bounds are known for small terminal sets: for $|S| = 3$, Jain, Mahdian, and Salavatipour~\cite[Corollary~3.2]{JMS2003} showed that $\lambda_G(S) \ge \lceil 4k/3 \rceil$ suffices, and for $|S| = 4$ and $k \ge 2$, Kriesell~\cite{Kriesell2010} proved the sharp threshold $\lambda_G(S) \ge \lceil 3k/2 \rceil$. Under structural restrictions on $V(G)\setminus S$, Frank, Kir\'aly, and Kriesell~\cite{FKK2003} showed that $\lambda_G(S) \ge 3k$ suffices whenever $V(G) \setminus S$ is an independent set (matching $6$ at $k = 2$, but only under that quasi-bipartite restriction), and Kriesell~\cite{Kriesell2009} generalized this to $k(b+2)$ when every $S$-bridge has at most $b$ non-terminals or at most $b+2$ terminals. Planar element-connectivity variants were studied by Aazami, Cheriyan, and Jampani~\cite{ACJ2012}.
+
+For unrestricted finite multigraphs and arbitrary terminal sets $S$, the first connectivity bound independent of $|V(G)|$ and $|S|$ was proved by Lau~\cite{Lau2007} ($\lambda_G(S) \ge 26k$, refined to $24k$ in~\cite[Theorem~3.1.2]{Lau2006}; see also Zeng~\cite{Zeng2026} for the Steiner forest generalization). West and Wu~\cite{WestWu2012} improved the Steiner tree packing threshold to $\lambda_G(S) \ge 6.5k$ (and proved $10k$ for the stronger notion of $S$-connectors, whose conjectured $3k$ threshold was later disproved in~\cite{CKKV2023}). DeVos, McDonald, and Pivotto~\cite[Theorem~1.4]{DMP2016} subsequently established $\lambda_G(S) \ge 5k + 4$ for all $k \ge 1$ (with an internal inductive threshold $2\lceil (5k+3)/2 \rceil$ for $k \ge 3$ in~\cite[Lemma~4.1]{DMP2016}, relying on West--Wu's $6.5 \times 2 = 13$ at $k = 2$). For further context, see~\cite{Sun2026,Zeng2026,AMM2026}.
+
+\subsection{Main Results and Threshold Rounding}
+
+Our first bound reduces the sufficient cut size for two trees from $13$ to $6$. For larger packings the new bound improves on $5k+4$ for every $k\ge3$ and falls below $5k$ for every $k\ge50$.
+
+\begin{theorem}[Main Result]\label{thm:main}
+Define, for every integer $k \ge 2$,
+\[
+  \ell^*(k) \;:=\; \begin{cases}
+    6 & \text{if } k = 2, \\[4pt]
+    \text{the least odd integer } \ge \dfrac{124}{25}\,k = 4.96\,k & \text{if } k \ge 3.
+  \end{cases}
+\]
+Let $G$ be a finite undirected multigraph and let $S \subseteq V(G)$ be nonempty. If $\lambda_G(S) \ge \ell^*(k)$, then $G$ contains $k$ pairwise edge-disjoint $S$-Steiner trees.
+\end{theorem}
+
+Section~\ref{sec:k2} proves the two-tree case. For $k\ge3$ we first obtain the following intermediate result. At the least admissible odd value it improves the bound of~\cite[Lemma~4.1]{DMP2016} by three.
+
+\begin{theorem}[Intermediate Bound for All Odd $\ell \ge 5k$]\label{thm:5k}
+Let $k \ge 3$ be an integer, and let $\ell \ge 5k$ be any odd integer (in particular, $\ell = \ell_B(k)$, the least odd integer at least $5k$). Let $G$ be a finite undirected multigraph and let $S \subseteq V(G)$ be nonempty. If $\lambda_G(S) \ge \ell$, then $G$ contains $k$ pairwise edge-disjoint $S$-Steiner trees.
+\end{theorem}
+
+The two bounds coincide for some small values of $k$. Table~\ref{tab:thresholds} illustrates where they diverge.
+
+\begin{proposition}[Threshold Rounding and Regimes]\label{prop:rounding}
+For $k \ge 3$, let $\ell_B(k) := 2\lfloor 5k/2 \rfloor + 1$ be the least odd integer $\ge 5k$, and let $\ell^*(k) := 2\lfloor \lceil 124k/25 \rceil / 2 \rfloor + 1$ be the least odd integer $\ge \frac{124}{25}k$. Then:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item $\ell^*(k) > \frac{124}{25}k$ strictly for every $k \ge 3$, and $\ell^*(k) \le \ell_B(k)$ for every $k \ge 3$.
+  \item $\ell^*(k) = \ell_B(k) \ge 5k$ if and only if $k \in \{3, 4, \dots, 25\}$ or $k \in \{27, 29, \dots, 49\}$ is odd. Specifically, $\ell^*(k) = 5k$ for all odd $3 \le k \le 49$, and $\ell^*(k) = 5k + 1$ for all even $4 \le k \le 24$.
+  \item $\ell^*(k) < 5k$ (equivalently $\ell^*(k) \le 5k - 1$ and $\ell^*(k) < \ell_B(k)$) if and only if $k \ge 26$ is even or $k \ge 51$ is odd. In particular, $\ell^*(k) < 5k$ implies $k \ge 26$ and $\ell^*(k) \ge 129$, and holds for all $k \ge 50$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+For (i), if $25 \nmid k$ then $\frac{124}{25}k \notin \mathbb{Z}$, so $\ell^*(k) > \frac{124}{25}k$; if $25 \mid k$, say $k = 25t$ ($t \ge 1$), then $\frac{124}{25}k = 124t$ is even, so the least odd integer $\ge 124t$ is $124t + 1 > \frac{124}{25}k$. Since $\frac{124}{25}k < 5k \le \ell_B(k)$ and $\ell_B(k)$ is odd, $\ell^*(k) \le \ell_B(k)$.
+
+For (ii)--(iii), write $5k - \frac{124}{25}k = \frac{k}{25}$. An odd integer $y$ satisfies $y \le 5k - 1$ and $25y \ge 124k$ iff:
+\begin{itemize}[nosep]
+  \item when $k$ is even: $5k - 1$ is odd, so such $y$ exists iff $124k \le 25(5k - 1) \iff k \ge 25 \iff k \ge 26$. Thus even $k \le 24$ have $\ell^*(k) = 5k + 1 = \ell_B(k)$ (for instance, at $k = 24$, $\frac{124}{25}\cdot 24 = 119.04$, whose ceiling $120$ is even and rounds up to $121$), while even $k \ge 26$ have $\ell^*(k) \le 5k - 1$ (starting at $k = 26$: $\frac{124}{25}\cdot 26 = 128.96$, giving $\ell^*(26) = 129$).
+  \item when $k$ is odd: the largest odd integer strictly below $5k$ is $5k - 2$, so such $y$ exists iff $124k \le 25(5k - 2) \iff k \ge 50 \iff k \ge 51$. Thus odd $k \le 49$ have $\ell^*(k) = 5k = \ell_B(k)$ (notably at $k = 25$, $\frac{124}{25}\cdot 25 = 124$ is even, so odd rounding forces $\ell^*(25) = 125 = 5k$; at $k = 49$, $\frac{124}{25}\cdot 49 = 243.04$ has even ceiling $244$, rounding up to $245$), while odd $k \ge 51$ have $\ell^*(k) \le 5k - 2$ (starting at $k = 51$: $\frac{124}{25}\cdot 51 = 252.96$, giving $\ell^*(51) = 253$).
+\end{itemize}
+Finally, if $\ell^*(k) < 5k$, then $k \ge 26$, so $25\,\ell^*(k) \ge 124 \cdot 26 = 3224$, whence $\ell^*(k) \ge \lceil 3224/25 \rceil = 129$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Sufficient cut sizes compared with the conjectured $2k$, West--Wu (WW)~\cite{WestWu2012} and DeVos--McDonald--Pivotto (DMP)~\cite[Theorem~1.4]{DMP2016}. For odd $k\ge3$, \cite[Lemma~4.1]{DMP2016} also gives $5k+3$.}
+\label{tab:thresholds}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}rrrrrrrl@{}}
+\toprule
+$k$ & $2k$ & $\frac{124}{25}k$ & $\lceil \frac{124}{25}k \rceil$ & $\ell^*(k)$ & $\ell_B(k)$ & Prior bound & Regime / Note \\
+\midrule
+$2$  & $4$   & ---      & ---   & $\mathbf{6}$   & ---   & $13$ (WW)  & Theorem~\ref{thm:main} ($k=2$), standalone \\
+$3$  & $6$   & $14.88$  & $15$  & $\mathbf{15}$  & $15$  & $19$ (DMP) & First $k$ of Theorems~\ref{thm:main} ($k\ge 3$), \ref{thm:5k} \\
+$4$  & $8$   & $19.84$  & $20$  & $\mathbf{21}$  & $21$  & $24$ (DMP) & Even ceiling $20 \to 21$ \\
+$24$ & $48$  & $119.04$ & $120$ & $\mathbf{121}$ & $121$ & $124$ (DMP) & Last even $k$ with $\ell^*(k) = \ell_B(k)$ \\
+$25$ & $50$  & $124.00$ & $124$ & $\mathbf{125}$ & $125$ & $129$ (DMP) & Exact even $124 \to 125 = 5k$ \\
+$26$ & $52$  & $128.96$ & $129$ & $\mathbf{129}$ & $131$ & $134$ (DMP) & First $k$ with $\ell^*(k) < 5k$ \\
+$49$ & $98$  & $243.04$ & $244$ & $\mathbf{245}$ & $245$ & $249$ (DMP) & Last $k$ with $\ell^*(k) = \ell_B(k)$ \\
+$50$ & $100$ & $248.00$ & $248$ & $\mathbf{249}$ & $251$ & $254$ (DMP) & All $k \ge 50$ satisfy $\ell^*(k) < 5k$ \\
+$51$ & $102$ & $252.96$ & $253$ & $\mathbf{253}$ & $255$ & $259$ (DMP) & First odd $k$ with $\ell^*(k) < 5k$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}[Status of Conjecture~\ref{conj:kriesell} and Non-Optimality]
+Neither bound is asserted to be optimal. The conjectured $2k$ would require further ideas. For example, Lemma~\ref{lem:root-atom} assumes $\ell\ge4k$, and the three-port argument with $u=k-2$ unused edges requires $\ell\ge4k-5$ (Remark~\ref{rem:m3-sharp}).
+\end{remark}
+
+\subsection{Overview of Proof Strategy}
+
+The main difficulty is to combine local packings across a cut without exhausting the edges needed at the next cut.
+
+\paragraph{1. Reduction to cubic Steiner vertices and tight cuts (Section~\ref{sec:k2}).}
+In a lexicographically minimal counterexample $(G, S)$ minimizing $(|S|, |V(G)| + |E(G)|)$, standard reductions (looplessness, connectedness, edge-criticality, bridgelessness, Mader's splitting-off theorem, and Menger path-lifting across singleton-terminal tight cuts) force every Steiner vertex $w \in W$ to have degree $3$ with $3$ distinct neighbors, and forbid non-singleton tight $\ell$-cuts with only one terminal on a shore (Lemma~\ref{lem:minCE}). If no non-trivial tight $\ell$-cut remains, $W$ is an independent set, so $G$ reduces directly to an $\ell$-edge-connected loopless rank-$\le 3$ multihypergraph on $S$.
+
+\paragraph{2. Two Steiner trees at $\ell = 6$ (Section~\ref{sec:k2}).}
+When $k = 2$ and $\ell = 6$, an inclusion-minimal non-trivial tight $6$-cut shore $A$ has no Steiner--Steiner edges inside $A$ and at most one boundary edge per Steiner vertex in $A$. Contracting $A$ yields two edge-disjoint Steiner trees on $G/A$ by minimality of $|S|$, partitioning $\delta_G(A)$ into two nonempty boundary sets $I_1, I_2$ plus unused edges. Translating $A$ into a $6$-edge-connected rank-$\le 3$ multihypergraph $H_B$ on $(A \cap S) \sqcup \{t\}$ with $d_{H_B}(t) = 6$, we extend the boundary $3$-edges in $I_1, I_2$ to two spanning trees of $A \cap S$ using a pre-assigned trimming criterion (Lemma~\ref{lem:preassigned}, derived from Lorea's hypergraphic matroid and Edmonds' matroid union theorem). At $\ell = 6$, a single double-count over the common refinement of two partitions closes all three cases of boundary crossings (Lemma~\ref{lem:lifting-k2}).
+
+\paragraph{3. Odd-$\ell$ cut-tree and weighted iterative rounding for $k \ge 3$ (Section~\ref{sec:framework}).}
+For $k \ge 3$, boundary $3$-edges of $k$ trees can interact much more tightly, and arbitrary packings on $G/A$ may consume every edge of $\delta_G(A)$ and leave too few free edges at a tight vertex. Taking $\ell$ odd causes the entire family $\Fnt$ of non-trivial tight $\ell$-cuts (oriented away from a fixed terminal $s_0$) to be globally laminar with unique terminal intersections, organizing $G$ into a rooted tree $\Tcut$ of \emph{tight-cut-free} rank-$\le 3$ atoms $H_a$ (Lemma~\ref{lem:cut-tree}). We pack $k$ trees top-down along $\Tcut$ while maintaining an \emph{unused-edge invariant} $(\mathcal{I}_u)$: every unexpanded port vertex retains at least $u = k - 2$ unused incident edges.
+
+At the root atom $H_r$ (Lemma~\ref{lem:root-atom}), uniform weights $3k/\ell$ dominate a fractional base of the $k$-fold Lorea matroid union, and a single-matroid weighted iterative rounding theorem (Lemma~\ref{lem:kls}, a weighted variant of Kir\'aly--Lau--Singh rounding~\cite{KLS2012} with additive violation $+2$ or $+\frac{5}{2}$) produces an integral base preserving $(\mathcal{I}_u)$ whenever $\ell \ge 4k$. At each child atom $H_a$ on $P_a = S' \sqcup \{t_0\}$, the $m_a = 3$ case is handled combinatorially whenever $\ell \ge 4k - 5$ (Lemma~\ref{lem:m3}). For $m_a \ge 4$, tight-cut-freeness yields the degree-cap inequality~\eqref{eq:TC} at every tight vertex $v \in \Vtight$, the exact cut identity~\eqref{eq:star}, and the isolated-vertex cut inequality~\eqref{eq:starstar} (Lemma~\ref{lem:cut-id}). Any fractional base $y$ of a full-rank matroid $M_{\mathrm{cur}}$ satisfying vertex LP budgets $L_v(y) \le \BLP_v$ is rounded by Lemma~\ref{lem:kls}, and remaining unused boundary $3$-edges are oriented via a balanced orientation to attach each tree while preserving $(\mathcal{I}_u)$ (Lemma~\ref{lem:gluing}).
+
+\paragraph{4. Intermediate threshold: all odd $\ell \ge 5k$ (Section~\ref{sec:claimB}).}
+Using standard edge weights $3k/\ell$, $2k/\ell$, and $k/\ell$ on the Lorea matroid union $M^*$, the fractional polymatroid deficit is bounded by $\max(0, \frac{k}{\ell}\Ctot - 1)$. At most one tight vertex $v_1$ can fail the budget under this deficit. If such a vertex exists, we pre-trim a carefully bounded number $d_{v_1}$ of incident internal $3$-edges $\{v_1, x, y\}$ to $\{x, y\}$ (committing never to use $w_e v_1$), preserving full rank of the modified matroid union $\widetilde{M}^*$ and closing every subcase for all odd $\ell \ge 5k$.
+
+\paragraph{5. Below $5k$: the two-branch lower case $4.96k < \ell \le 5k - 1$ (Section~\ref{sec:claimC}).}
+When $\ell^*(k) < 5k$ (so $k \ge 26$ and $\ell \ge 129$), standard weights on $M^*$ again leave at most one failing tight vertex $v_1$. Writing $\tilde{\alpha} := (2 b_{v_1}^{\used} + c_{v_1})/\ell \in (0, 1)$ for $v_1$'s boundary pressure, we split into two branches at $\tilde{\alpha} = 0.84$:
+\begin{itemize}[nosep]
+  \item \textbf{Branch~H ($\tilde{\alpha} \ge 0.84$):} We delete $v_1$ from all $k$ Lorea matroids and adjoin $k$ rank-$1$ uniform matroids $U_i^{v_1}$ supplying one incident edge at $v_1$ per tree. Every base of the resulting union $\widetilde{M}_{v_1}$ automatically satisfies the unused-edge budget at $v_1$, eliminating the constraint at $v_1$ altogether. The same standard weight vector $(3k/\ell, 2k/\ell, k/\ell)$ proves both full rank (via a parameter-free parity count in Case~B1 and a color-splitting count in Case~B2) and all vertex margins for $w \neq v_1$ via a single linear/quadratic inequality.
+  \item \textbf{Branch~L ($\tilde{\alpha} < 0.84$):} We drop a maximum-cardinality full-rank subset $D$ of internal $3$-edges at $v_1$ up to the cap $\dcap$. Every other tight vertex $w \neq v_1$ passes unconditionally. If dropping stops early (State~3), every remaining internal $3$-edge at $v_1$ is a coloop-like blocker contained in the unique maximum minimizer $\Bmax$ of Edmonds' submodular rank-union function (Lemma~\ref{lem:coloop}), whose associated partition $\calQ$ has $q \in \{2, 3\}$ parts and bounds the number of remaining $3$-edges at $v_1$ tightly enough to pass $v_1$'s LP budget.
+\end{itemize}
+All polynomial margin checks in Section~\ref{sec:claimC} are additionally certified over $\mathbb{Z}$ with zero decimal approximation in Appendix~\ref{app:certificates}.
+
+%======================================================================
+\section{Preliminaries, Notation, and Classical Results}\label{sec:prelim}
+%======================================================================
+
+\subsection{Multigraphs, Contractions, and Rank-\texorpdfstring{$\le 3$}{<= 3} Multihypergraphs}
+
+\begin{enumerate}[label=\arabic*.]
+\item \textbf{Multigraphs with explicit edge identities.}
+A finite undirected \emph{multigraph} $G = (V, E, \psi)$ consists of a finite vertex set $V = V(G)$, a finite set of distinct \emph{edge identifiers} $E = E(G)$, and an incidence map $\psi : E \to \binom{V}{1} \cup \binom{V}{2}$, permitting parallel edges (distinct $e_1, e_2 \in E$ with $\psi(e_1) = \psi(e_2)$) and loops ($|\psi(e)| = 1$). Keeping edge identifiers explicit ensures that parallel edges never collapse under set operations. When $V$ is partitioned into a nonempty terminal set $S$ and a Steiner vertex set $W := V \setminus S$, we write $G = (S \sqcup W, E)$.
+\begin{itemize}[nosep]
+  \item For $X \subseteq V$, the \emph{cut} $\delta_G(X) := \{e \in E : |\psi(e)| = 2 \text{ and } |\psi(e) \cap X| = 1\}$ is the set of edges with one endpoint in $X$ and one in $V \setminus X$, and $d_G(X) := |\delta_G(X)|$. Loops contribute $0$ to $d_G(X)$.
+  \item For $v \in V$, we write $\delta_G(v) := \delta_G(\{v\})$, and $d_G(v)$ denotes the degree of $v$ (each non-loop incident edge contributes $1$ and each loop contributes $2$; in a loopless multigraph, $d_G(v) = d_G(\{v\}) = |\delta_G(v)|$). For disjoint $X, Y \subseteq V$, $e_G(X, Y)$ is the number of edges with one endpoint in $X$ and one in $Y$ (counted by edge ID), and $e_G(v, Y) := e_G(\{v\}, Y)$ for $v \notin Y$.
+  \item \emph{Vertex-set contraction:} For a nonempty subset $X \subseteq V$, the \emph{contraction} $G / X$ is the multigraph with vertex set $(V \setminus X) \sqcup \{v_X\}$ (for a fresh vertex $v_X$), edge-ID set $E(G / X) := E(G) \setminus E(G[X])$ (deleting all edges with $\psi(e) \subseteq X$ while retaining all remaining edge IDs and parallel multiplicities), and incidence map $\psi'(e)$ obtained from $\psi(e)$ by replacing every endpoint in $X$ with $v_X$. For any $Z \subseteq V(G / X)$, expanding $v_X$ back to $X$ if $v_X \in Z$ produces $\widehat{Z} \subseteq V(G)$ with $\delta_{G/X}(Z) = \delta_G(\widehat{Z})$ and $d_{G/X}(Z) = d_G(\widehat{Z})$. In particular, if $X \cap S \neq \emptyset$ and $S' := (S \setminus X) \sqcup \{v_X\}$, then every $S'$-separating cut of $G / X$ lifts to an $S$-separating cut of $G$, so $\lambda_{G/X}(S') \ge \lambda_G(S)$.
+\end{itemize}
+
+\item \textbf{Local terminal edge-connectivity and $S$-Steiner trees.}
+For nonempty $S \subseteq V(G)$, $\lambda_G(S) := \min\{d_G(X) : X \subsetneq V(G),\; 1 \le |X \cap S| \le |S| - 1\}$ (with $\lambda_G(S) := +\infty$ if $|S| = 1$). When $|S| \ge 2$, $\lambda_G(S) = \min_{x \neq y \in S} \lambda_G(x, y)$, where $\lambda_G(x, y) := \min\{d_G(X) : x \in X \subseteq V(G) \setminus \{y\}\}$. An \emph{$S$-Steiner tree} in $G$ is a tree subgraph $T = (V(T), E(T))$ of $G$ (connected, acyclic, loopless, and without parallel edges) with $S \subseteq V(T)$. Two $S$-Steiner trees $T_1, T_2$ are \emph{edge-disjoint} if $E(T_1) \cap E(T_2) = \emptyset$. When $S = \{s\}$, $k$ copies of $(\{s\}, \emptyset)$ are pairwise edge-disjoint $S$-Steiner trees.
+
+\item \textbf{Multihypergraphs with explicit edge identities.}
+A finite \emph{multihypergraph} $H = (U, \calE, \iota)$ consists of a finite vertex set $U$, a finite set of distinct edge identifiers $\calE$, and an incidence map $\iota : \calE \to 2^U \setminus \{\emptyset\}$. It has \emph{rank $\le 3$} if $|\iota(e)| \le 3$ for all $e \in \calE$, and is \emph{loopless} if $|\iota(e)| \ge 2$ for all $e \in \calE$ (so $|\iota(e)| \in \{2, 3\}$ for loopless rank-$\le 3$ multihypergraphs).
+\begin{itemize}[nosep]
+  \item For $X \subseteq U$, $\delta_H(X) := \{e \in \calE : \iota(e) \cap X \neq \emptyset \text{ and } \iota(e) \not\subseteq X\}$, $d_H(X) := |\delta_H(X)|$, $d_H(v) := d_H(\{v\})$, and $\lambda(H) := \min_{\emptyset \neq X \subsetneq U} d_H(X)$ (with $\lambda(H) := +\infty$ if $|U| \le 1$). For $A \subseteq \calE$ and $Z \subseteq U$, we write $A[Z] := \{e \in A : \iota(e) \subseteq Z\}$.
+  \item For a partition $\calP$ of $U$ and $A \subseteq \calE$, define $d_{\calP}(e) := |\{P \in \calP : \iota(e) \cap P \neq \emptyset\}|$; a hyperedge $e$ \emph{crosses} $\calP$ if $d_{\calP}(e) \ge 2$. Write $A(\calP) := \{e \in A : d_{\calP}(e) \ge 2\}$, $e_A(\calP) := |A(\calP)|$, and $e_H(\calP) := e_{\calE}(\calP)$.
+  \item On the lattice of partitions of $U$, $\calP_1 \ge \calP_2$ means $\calP_1$ is coarser than $\calP_2$ (every part of $\calP_2$ is contained in a part of $\calP_1$). The \emph{common refinement} (meet) of $\calP_1, \dots, \calP_k$ is $\bigwedge_{i=1}^k \calP_i := \{P_1 \cap \dots \cap P_k : P_i \in \calP_i,\; P_1 \cap \dots \cap P_k \neq \emptyset\}$. For $F \subseteq \calE$, $\Pi(F)$ denotes the connected-component partition of $(U, F)$, and $c(F/\calQ)$ denotes the number of connected components of the multihypergraph obtained from $(U, F)$ by identifying each part of a partition $\calQ$ to a single vertex.
+  \item A \emph{$k$-packing} of $H$ is a family of $k$ pairwise disjoint subsets $T_1, \dots, T_k \subseteq \calE$ such that each $(U, T_i)$ is connected.
+\end{itemize}
+
+\item \textbf{Quasi-bipartite correspondence.}
+Let $G = (S \sqcup W, E)$ be a loopless multigraph in which $E(G[W]) = \emptyset$ and every $w \in W$ has $d_G(w) = 3$ with $3$ distinct neighbors in $S$. Defining the edge-ID set $\calE := E(G[S]) \sqcup W$ with $\iota(f) := \psi(f)$ for $f \in E(G[S])$ and $\iota(w) := N_G(w)$ for $w \in W$ yields a loopless rank-$\le 3$ multihypergraph $H = (S, \calE, \iota)$ satisfying:
+\begin{itemize}[nosep]
+  \item for every nonempty proper $X \subsetneq S$, setting $U_X := X \cup \{w \in W : |N_G(w) \cap X| \ge 2\}$ gives $U_X \cap S = X$ and $d_H(X) = d_G(U_X) \ge \lambda_G(S)$ (since each $w \in W$ with $a := |N_G(w) \cap X| \in \{0, 1, 2, 3\}$ contributes $\min(a, 3 - a) = \ind{a \in \{1, 2\}}$ to both sides);
+  \item conversely, any $k$-packing $(T_1, \dots, T_k)$ of $H$ lifts to $k$ pairwise edge-disjoint $S$-Steiner trees in $G$ (replace each $w \in T_i \cap W$ by its $3$-star $\delta_G(w)$, forming pairwise edge-disjoint connected subgraphs spanning $S$, and take a spanning tree of each).
+\end{itemize}
+\end{enumerate}
+
+\subsection{Classical Results and Polymatroid Dominance}\label{sec:classical}
+
+We record the precise versions of the classical theorems invoked in our proofs; every hypothesis will be checked explicitly at each invocation.
+
+\begin{enumerate}[label=\arabic*.]
+\item \textbf{Menger's Theorem~\cite{Menger1927}.}
+For any distinct vertices $x, y$ in a finite undirected multigraph $G$, $\lambda_G(x, y) \ge \ell$ if and only if $G$ contains $\ell$ pairwise edge-disjoint simple $(x, y)$-paths.
+
+\item \textbf{Mader's Local-Connectivity Splitting-Off Theorem~\cite{Mader1978} (see also~\cite{Frank1992}).}
+Let $G = (V, E)$ be a connected loopless finite undirected multigraph with $|V| \ge 2$, and let $w \in V$ satisfy $d_G(w) \neq 3$ (in particular $d_G(w) \ge 4$) such that $w$ is not incident to any cut-edge of $G$. Then there exist two distinct edges $e_1 = wx$, $e_2 = wy \in \delta_G(w)$ such that the multigraph $G'$ obtained from $G$ by deleting $e_1, e_2$ and adding a new edge $xy$ (or deleting the resulting loop if $x = y$) satisfies $\lambda_{G'}(u_1, u_2) = \lambda_G(u_1, u_2)$ for all distinct $u_1, u_2 \in V \setminus \{w\}$.
+
+\item \textbf{Lorea's Hypergraphic Matroid~\cite{Lorea1975}.}
+Let $K = (U, \calE, \iota)$ be a finite multihypergraph (allowing parallel hyperedges and size-$1$ loops). A subset $A \subseteq \calE$ can be \emph{trimmed} (replacing each $e \in A$ by a $2$-element subset of $\iota(e)$) to a graph forest on $U$ if and only if $A$ is independent in the hypergraphic matroid $\calM(K)$, equivalently $|A'| \le |\bigcup_{e \in A'} \iota(e)| - 1$ for every nonempty $A' \subseteq A$, or equivalently $|A[Z]| \le |Z| - 1$ for every nonempty $Z \subseteq U$ (in particular, size-$1$ loops are matroid loops). Its rank function is
+\[
+  r_{\calM(K)}(A) \;=\; \min_{\calP \text{ partition of } U} \big(|U| - |\calP| + e_A(\calP)\big) \qquad (A \subseteq \calE).
+\]
+
+\item \textbf{Edmonds' Matroid Union and Polymatroid Theorems~\cite{Edmonds1965,Edmonds1970}.}
+Let $M_1, \dots, M_m$ be matroids on a common finite ground set $E^*$. Their \emph{matroid union} $M^* := M_1 \vee \dots \vee M_m$ (whose independent sets are disjoint unions $I_1 \sqcup \dots \sqcup I_m$ with $I_j \in \mathcal{I}(M_j)$) is a matroid on $E^*$ with rank function
+\[
+  r_{M^*}(X) \;=\; \min_{B \subseteq X} \left(|B| + \sum_{j=1}^m r_{M_j}(X \setminus B)\right) \qquad (X \subseteq E^*).
+\]
+For any matroid $M$ on $E^*$, its independent-set polytope $\Pind(M) := \{x \in \mathbb{R}_{\ge 0}^{E^*} : x(A) \le r_M(A)\ \forall A \subseteq E^*\}$ and base polytope $\Pbase(M) := \{x \in \Pind(M) : x(E^*) = r_M(E^*)\}$ are integral polytopes (their vertices are the characteristic vectors of independent sets and bases of $M$, respectively). Every $y_1 \in \Pind(M)$ extends to a fractional base $y = y_1 + y_2 \in \Pbase(M)$ with $y_2 \ge 0$ and $y_2(E^*) = r_M(E^*) - y_1(E^*)$ (writing $y_1$ as a convex combination of independent sets and extending each to a base). For any vector $z \in [0, 1]^{E^*}$, Edmonds' polymatroid dominance formula gives
+\[
+  \max\big\{y(E^*) : y \in \Pind(M),\; y \le z\big\} \;=\; \min_{A \subseteq E^*} \big(r_M(A) + z(E^* \setminus A)\big).
+\]
+When $M = M^* = \bigvee_{j=1}^m M_j$ and $z \in [0, 1]^{E^*}$, substituting Edmonds' matroid union rank formula gives
+\begin{align*}
+  \max\big\{y(E^*) : y \in \Pind(M^*),\; y \le z\big\} \\
+  &\hspace{-11em}=\; \min_{A \subseteq E^*}\;\min_{B \subseteq A}\left(|B| + \sum_{j=1}^m r_{M_j}(A \setminus B) + z(E^* \setminus A)\right).
+\end{align*}
+Since $z_e \le 1$ for every $e \in E^*$, moving any $e \in B$ out of $A$ (replacing $(A, B)$ by $(A \setminus \{e\}, B \setminus \{e\})$) changes the objective by $z_e - 1 \le 0$. Hence the minimum is attained at $B = \emptyset$, yielding
+\begin{equation*}\label{eq:EU}
+  \max\big\{y(E^*) : y \in \Pind(M^*),\; y \le z\big\} \;=\; \min_{A \subseteq E^*} \left(\sum_{j=1}^m r_{M_j}(A) + z(E^* \setminus A)\right).
+  \tag{EU}
+\end{equation*}
+
+\item \textbf{Cut Submodularity and Posimodularity.}
+For any finite undirected multigraph $G = (V, E)$ and subsets $A, C \subseteq V$, counting edge contributions by endpoints gives the exact identities
+\begin{align*}
+  d_G(A \cap C) + d_G(A \cup C) + 2\,e_G(A \setminus C, C \setminus A) &\;=\; d_G(A) + d_G(C), \\
+  d_G(A \setminus C) + d_G(C \setminus A) + 2\,e_G(A \cap C, V \setminus (A \cup C)) &\;=\; d_G(A) + d_G(C).
+\end{align*}
+\end{enumerate}
+
+%======================================================================
+\section{Independently Readable Proof for Two Steiner Trees (\texorpdfstring{$k = 2$, $\ell = 6$}{k = 2, l = 6})}\label{sec:k2}
+%======================================================================
+
+This section proves Theorem~\ref{thm:main} for $k = 2$ ($\ell^*(2) = 6$) without relying on any material from Sections~\ref{sec:framework}--\ref{sec:claimC}. The proof has three parts: Lemma~\ref{lem:minCE} reduces any minimal counterexample (for general $k \ge 2$, $\ell \ge k$) to cubic Steiner vertices and extracts a clean minimal tight-cut shore $A$; Lemma~\ref{lem:preassigned} gives an exact partition criterion for extending pre-assigned hyperedge sets to a $k$-packing via Lorea's matroid and Edmonds' matroid union; and Lemma~\ref{lem:lifting-k2} verifies that criterion at $k = 2, \ell = 6$ to lift two trees from $G / A$ back to $G$.
+
+\begin{lemma}[Minimal Counterexample Structure and Minimal-Shore Reduction]\label{lem:minCE}
+Fix integers $k \ge 2$ and $\ell \ge k$. Let $G = (S \sqcup W, E)$ be a finite multigraph with $|S| = n \ge 3$ and $\lambda_G(S) \ge \ell$ having no $k$ pairwise edge-disjoint $S$-Steiner trees, chosen minimizing $(|S|, |V(G)| + |E(G)|)$ lexicographically. Then:
+\begin{enumerate}[label=\textup{(\arabic*)}]
+  \item $G$ is connected, loopless, edge-critical (every edge lies in a tight $\ell$-cut separating $S$), bridgeless, and every $w \in W$ has $d_G(w) = 3$ with $3$ distinct neighbors in $V(G)$.
+  \item Every $X \subsetneq V(G)$ with $|X \cap S| = 1$ and $d_G(X) = \ell$ satisfies $|X| = 1$. By complementation, every \emph{non-trivial tight $\ell$-cut}---meaning $X \subsetneq V(G)$ with $|X| \ge 2$, $|V(G) \setminus X| \ge 2$, $1 \le |X \cap S| \le n - 1$, and $d_G(X) = \ell$---satisfies $2 \le |X \cap S| \le n - 2$ (and in particular, none exists when $n = 3$).
+  \item Suppose $n \ge 4$ and $G$ admits at least one non-trivial tight $\ell$-cut. Let $\calF$ be the nonempty family of all non-trivial tight $\ell$-cuts $X$ ($2 \le |X \cap S| \le n - 2$ and $d_G(X) = \ell$), and choose $A \in \calF$ minimizing $|A|$. Set $S' := A \cap S$ and $B := V(G) \setminus A$. Then:
+  \begin{enumerate}[label=\textup{(\alph*)}]
+    \item $E(G[A \setminus S]) = \emptyset$, and every $w \in A \setminus S$ satisfies $e_G(w, S') \ge 2$ and $e_G(w, B) \le 1$.
+    \item Contracting $B$ to a single vertex $t$ and replacing each $w \in A \setminus S$ by its $3$-element neighborhood $N_{G/B}(w)$ yields a loopless rank-$\le 3$ multihypergraph $H_B = (S' \sqcup \{t\}, \calE_B, \iota_B)$ on $m := |S'| + 1 \in \{3, \dots, n - 1\}$ vertices with edge-ID set $\calE_B := E(G[S']) \sqcup (\delta_G(A) \cap \delta_G(S')) \sqcup (A \setminus S)$, a bijection $\phi : \delta_G(A) \xrightarrow{\sim} \delta_{H_B}(t)$ that is the identity on $\delta_G(A) \cap \delta_G(S')$ and sends each $e \in \delta_G(A)$ with $A$-endpoint $w_e \in A \setminus S$ to $w_e$, $d_{H_B}(t) = \ell$, and $\lambda(H_B) \ge \ell$.
+  \end{enumerate}
+  \item If $G$ has no non-trivial tight $\ell$-cut, then $E(G[W]) = \emptyset$, so $G$ corresponds via Section~\ref{sec:prelim} to an $\ell$-edge-connected loopless rank-$\le 3$ multihypergraph on $S$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(1)} Deleting any loop preserves $\lambda_G(S)$ and $S$-Steiner trees while decreasing $|E|$, so $G$ is loopless. Because $\lambda_G(S) \ge \ell \ge 2 > 0$, all terminals of $S$ lie in one connected component of $G$; deleting any $S$-free component preserves $\lambda_G(S)$ and decreases $|V|$, so $G$ is connected. Deleting any edge $e \in E$ not crossing a tight $\ell$-cut separating $S$ preserves $\lambda_{G-e}(S) \ge \ell$ and decreases $|E|$, so $G$ is edge-critical. If $G$ had a cut-edge $e$ separating components $C_1, C_2$, then $d_G(C_1) = 1 < \ell$ forces $S \subseteq C_1$ (without loss of generality); for any $S$-separating cut $X \subsetneq C_1$, extending $X$ by placing $C_2$ on the same side as the $C_1$-endpoint of $e$ shows $\lambda_{G[C_1]}(S) \ge \lambda_G(S) \ge \ell$, contradicting minimality of $|V| + |E|$. Thus $G$ is bridgeless.
+
+Let $w \in W$. Since $G$ is connected, loopless, bridgeless, and $|V| \ge |S| \ge 3$, we have $d_G(w) \ge 2$.
+\begin{itemize}[nosep]
+  \item If $d_G(w) = 2$ with incident edges $e_1 = wx, e_2 = wy$: when $x = y$, deleting $w$ (and $e_1, e_2$) decreases $|V| + |E|$ by $3$ while preserving $\lambda_G(S) \ge \ell$ (place $w$ on $x$'s side of any $S$-separating cut); when $x \neq y$, deleting $w$ and adding a new edge $h = xy$ decreases $|V| + |E|$ by $2$, preserves $\lambda_G(S) \ge \ell$ (place $w$ on the common side if $x, y$ are together, or either side if separated), and any $k$ edge-disjoint $S$-Steiner trees lift back by replacing $h$ (used by at most one tree) with $\{e_1, e_2\}$ (remaining acyclic because $w \notin V(G')$).
+  \item If $d_G(w) \ge 4$: $G$ is connected, loopless, $|V| \ge 3 \ge 2$, $d_G(w) \neq 3$, and $w$ is incident to no cut-edge, so all hypotheses of Mader's Splitting-Off Theorem (Section~\ref{sec:classical}) hold. Thus there exist distinct $e_1 = wx, e_2 = wy \in \delta_G(w)$ whose splitting-off forms $G'$ with $\lambda_{G'}(u_1, u_2) = \lambda_G(u_1, u_2)$ for all distinct $u_1, u_2 \in V \setminus \{w\} \supseteq S$, whence $\lambda_{G'}(S) \ge \ell$. If $x = y$, deleting the loop yields $G' = G - \{e_1, e_2\} \subseteq G$ with $|E|$ reduced by $2$, so $k$ edge-disjoint $S$-Steiner trees in $G'$ already lie in $G$. If $x \neq y$, $|E|$ drops by $1$; if some tree $T_i'$ in $G'$ uses the new edge $xy$, replacing $xy$ with $\{e_1, e_2\}$ reconnects $T_i' - xy$ into a connected subgraph spanning $S$ (possibly containing a cycle if $w \in V(T_i')$ already), from which taking a spanning tree yields $k$ pairwise edge-disjoint $S$-Steiner trees in $G$, contradiction.
+\end{itemize}
+Hence $d_G(w) = 3$ for every $w \in W$. If $w \in W$ had two parallel edges $f_1, f_2$ to $x$ and a third edge $g$ to $y$: when $x = y$, deleting $w$ (and $f_1, f_2, g$) drops $|V| + |E|$ by $4$ and preserves $\lambda_G(S) \ge \ell$; when $x \neq y$, replacing $w, f_1, f_2, g$ by a single edge $h = xy$ drops $|V| + |E|$ by $3$, preserves $\lambda_G(S) \ge \ell$ (for any $S$-separating cut $X$ of $G'$ with $x \in X$ after taking the complement if necessary, $d_{G'}(X) = d_G(X \cup \{w\}) \ge \ell$), and lifts back by replacing $h$ with $\{f_1, g\}$ (acyclic since $w \notin V(G')$), contradiction. Thus every $w \in W$ has $3$ distinct neighbors.
+
+\medskip
+\noindent\emph{(2)} Suppose $X \subsetneq V(G)$ has $X \cap S = \{s\}$, $|X| \ge 2$, and $d_G(X) = \ell$. Contracting $X$ to a terminal $s'$ yields $G' := G / X$ with terminal set $S_1 := (S \setminus \{s\}) \sqcup \{s'\}$ ($|S_1| = n \ge 3$), $|V(G')| + |E(G')| < |V(G)| + |E(G)|$, and $\lambda_{G'}(S_1) \ge \ell$. By minimality, $G'$ contains $k$ pairwise edge-disjoint $S_1$-Steiner trees $T_1', \dots, T_k'$. Because $|S_1| = n \ge 3 > 1$, every $T_i'$ must leave $s'$, so the sets $I_i := E(T_i') \cap \delta_G(X)$ ($i = 1, \dots, k$) are pairwise disjoint nonempty subsets of $\delta_G(X)$.
+
+In $H_X := G / (V(G) \setminus X)$ with contracted vertex $y^*$, we have $\delta_{H_X}(y^*) = \delta_G(X)$ of size $\ell$, and every $(s, y^*)$-cut separates $s$ from $S \setminus \{s\}$ in $G$, so $\lambda_{H_X}(s, y^*) \ge \ell$. By Menger's Theorem (Section~\ref{sec:classical}), $H_X$ contains $\ell$ pairwise edge-disjoint simple $(s, y^*)$-paths. Because each simple path enters $y^*$ via a unique final edge in $\delta_{H_X}(y^*) = \delta_G(X)$ and $|\delta_G(X)| = \ell$, these paths are bijectively indexed as $\{P_e : e \in \delta_G(X)\}$ by their final edge $e$. Set $P_e' := P_e - y^* \subseteq G[X]$ (the $0$-edge path at $s$ if $e$ is incident to $s$) and
+\[
+  F_i \;:=\; (T_i' - s') \cup \bigcup_{e \in I_i} \big(\{e\} \cup P_e'\big) \qquad (i = 1, \dots, k).
+\]
+The subgraphs $F_1, \dots, F_k$ are pairwise edge-disjoint in $G$. Deleting $s'$ from the tree $T_i'$ splits $T_i'$ into $|I_i|$ tree components in $G[V \setminus X]$, each reconnected to $s$ via its unique $e \in I_i$ and $P_e'$. (When $|I_i| \ge 2$, the paths $P_e'$ may share internal vertices in $X \setminus \{s\}$ and form cycles.) Taking a spanning tree of each connected subgraph $F_i$ spanning $S$ yields $k$ pairwise edge-disjoint $S$-Steiner trees in $G$, contradiction.
+
+\medskip
+\noindent\emph{(3)} By~(2), every non-trivial tight $\ell$-cut satisfies $2 \le |X \cap S| \le n - 2$, so $\calF \neq \emptyset$. Choose $A \in \calF$ minimizing $|A|$.
+\begin{itemize}
+  \item \emph{(a)} Suppose $e = u_1 u_2 \in E(G[A \setminus S])$. By edge-criticality~(1), $e$ crosses some tight $\ell$-cut $C$ separating $S$. Since $u_1, u_2 \in W$ lie on opposite sides of $C$, both $|C| \ge |C \cap S| + 1 \ge 2$ and $|V \setminus C| \ge |(V \setminus C) \cap S| + 1 \ge 2$, so~(2) gives $2 \le |C \cap S| \le n - 2$. Set $Q_1 := A \cap C$, $Q_2 := A \setminus C$, $Q_3 := C \setminus A$, $Q_4 := V \setminus (A \cup C)$, and $n_j := |Q_j \cap S|$. Both $Q_1 \cap W$ and $Q_2 \cap W$ are nonempty (endpoints of $e$), so $|Q_1|, |Q_2| < |A|$. Moreover, $n_1 + n_2 \ge 2$, $n_3 + n_4 \ge 2$, $n_1 + n_3 \ge 2$, and $n_2 + n_4 \ge 2$, so we cannot have both $\min(n_1, n_4) = 0$ and $\min(n_2, n_3) = 0$.
+  \begin{itemize}[nosep]
+    \item If $n_1, n_4 \ge 1$: then $n - n_1 \ge n_3 + n_4 \ge 2$, $|Q_1| \ge n_1 + 1 \ge 2$, $|V \setminus Q_1| \ge |B| + |Q_2| \ge 3$, and $|Q_1| < |A|$. Thus $d_G(Q_1) \ge \ell + 1$ (by~(2) if $n_1 = 1$, or by minimality of $|A|$ in $\calF$ if $2 \le n_1 \le n - 2$), while $Q_4$ separates $S$ ($n_4 \ge 1$ and $n - n_4 \ge n_1 \ge 1$) so $d_G(Q_4) \ge \ell$, contradicting cut submodularity $d_G(Q_1) + d_G(Q_4) \le d_G(A) + d_G(C) = 2\ell$.
+    \item If $n_2, n_3 \ge 1$: symmetrically $n - n_2 \ge n_3 + n_4 \ge 2$, $|Q_2| \ge 2$, and $|Q_2| < |A|$ give $d_G(Q_2) \ge \ell + 1$, while $Q_3$ separates $S$ so $d_G(Q_3) \ge \ell$, contradicting cut posimodularity $d_G(Q_2) + d_G(Q_3) \le 2\ell$.
+  \end{itemize}
+  Thus $E(G[A \setminus S]) = \emptyset$. For any $w \in A \setminus S$, $A' := A \setminus \{w\}$ satisfies $A' \cap S = S'$ ($2 \le |A' \cap S| \le n - 2$) and $|A'| < |A|$, so minimality of $|A|$ in $\calF$ yields $\ell + 1 \le d_G(A') = \ell - e_G(w, B) + e_G(w, A')$. Since $d_G(w) = 3$ and $E(G[A \setminus S]) = \emptyset$, we have $e_G(w, S') + e_G(w, B) = 3$ and $e_G(w, S') \ge e_G(w, B) + 1$, forcing $e_G(w, S') \ge 2$ and $e_G(w, B) \le 1$.
+
+  \item \emph{(b)} In $G / B$ (contracting $B$ to $t$), $G[S']$ is loopless, each edge of $\delta_G(A) \cap \delta_G(S')$ joins $S'$ to $t$ (size $2$), and each $w \in A \setminus S$ has $3$ distinct neighbors in $G$ with at most $1$ in $B$ and at least $2$ in $S'$, so $\iota_B(w) := N_{G/B}(w)$ has size $3$ in $S' \sqcup \{t\}$ (containing $t$ iff $e_G(w, B) = 1$). Hence $H_B = (S' \sqcup \{t\}, \calE_B, \iota_B)$ is a loopless rank-$\le 3$ multihypergraph on $m = |S'| + 1 \in \{3, \dots, n - 1\}$ vertices (a multigraph if $A \setminus S = \emptyset$), and the map $\phi : \delta_G(A) \to \delta_{H_B}(t)$ that is the identity on $\delta_G(A) \cap \delta_G(S')$ and sends each $e \in \delta_G(A)$ with $A$-endpoint $w_e \in A \setminus S$ to $w_e$ is a bijection, giving $d_{H_B}(t) = \ell$. For any nonempty proper $X \subsetneq S' \sqcup \{t\}$, assume without loss of generality $t \notin X$ (so $\emptyset \neq X \subseteq S'$); setting $U_X := X \cup \{w \in A \setminus S : |N_G(w) \cap X| \ge 2\} \subseteq A$ gives $U_X \cap S = X$ and $(V \setminus U_X) \cap S \supseteq B \cap S \neq \emptyset$, so $d_{H_B}(X) = d_G(U_X) \ge \ell$.
+\end{itemize}
+
+\medskip
+\noindent\emph{(4)} If $e = u_1 u_2 \in E(G[W])$, edge-criticality~(1) places $e$ in a tight $\ell$-cut $C$ separating $S$, which satisfies $|C|, |V \setminus C| \ge 2$, contradicting the absence of non-trivial tight $\ell$-cuts.
+\end{proof}
+
+\begin{lemma}[Exact Pre-Assigned Trimming Criterion for General $k \ge 1$]\label{lem:preassigned}
+Let $k \ge 1$ be an integer, let $H = (U, \calE, \iota)$ be a finite multihypergraph with $U \neq \emptyset$, let $F_1, \dots, F_k \subseteq \calE$ be pairwise disjoint subsets of edge IDs, and let $\calE' := \calE \setminus \bigsqcup_{i=1}^k F_i$. Let $n_i := |\Pi(F_i)|$ be the number of connected components of $(U, F_i)$. Then $\calE'$ contains pairwise disjoint subsets $R_1', \dots, R_k'$ that trim to graph spanning trees of $U / F_1, \dots, U / F_k$ (so $(F_1 \sqcup R_1', \dots, F_k \sqcup R_k')$ is a $k$-packing of $H$) \emph{if and only if} for all partitions $\calP_i \ge \Pi(F_i)$ ($i = 1, \dots, k$), setting $\calQ := \bigwedge_{i=1}^k \calP_i$,
+\[
+  e_{\calE'}(\calQ) \;\ge\; \sum_{i=1}^k (|\calP_i| - 1).
+\]
+\end{lemma}
+
+\begin{proof}
+For each $i \in \{1, \dots, k\}$, let $M_i := \calM(\calE' / F_i)$ be Lorea's hypergraphic matroid (Section~\ref{sec:classical}) on ground set $\calE'$ over the $n_i$-vertex contracted set $U / F_i$. Partitions of $U / F_i$ correspond bijectively to coarsenings $\calP_i \ge \Pi(F_i)$ of $U$, and an edge $e \in \calE'$ crosses a partition of $U / F_i$ iff it crosses $\calP_i$ (with size-$1$ contracted loops crossing no partition), so $r_{M_i}(A) = \min_{\calP_i \ge \Pi(F_i)} (n_i - |\calP_i| + e_A(\calP_i))$ for all $A \subseteq \calE'$. Because $r_{M_i}(\calE') \le n_i - 1$ for every $i$, disjoint subsets $R_1', \dots, R_k' \subseteq \calE'$ trimming to graph spanning trees of $U / F_1, \dots, U / F_k$ exist iff $r_{M_1 \vee \dots \vee M_k}(\calE') = \sum_{i=1}^k (n_i - 1)$ (note $n_i = 1$ gives rank $0$ and $R_i' = \emptyset$). By Edmonds' Matroid Union Theorem (Section~\ref{sec:classical}) and finite minimax interchange,
+\[
+  r_{M_1 \vee \dots \vee M_k}(\calE') \;=\; \min_{\calP_1 \ge \Pi(F_1), \dots, \calP_k \ge \Pi(F_k)} \left[\sum_{i=1}^k (n_i - |\calP_i|) + \min_{A \subseteq \calE'} \left(|\calE' \setminus A| + \sum_{i=1}^k e_A(\calP_i)\right)\right].
+\]
+Pointwise for each edge ID $e \in \calE'$, placing $e \in A$ contributes $\sum_{i=1}^k \ind{e \text{ crosses } \calP_i}$ whereas $e \notin A$ contributes $1$; the minimum is $\min\!\big(1, \sum_{i=1}^k \ind{e \text{ crosses } \calP_i}\big) = \ind{e \text{ crosses } \bigwedge_{i=1}^k \calP_i}$ (since $\iota(e)$ lies in a single part of $\calQ = \bigwedge_{i=1}^k \calP_i$ iff it lies in a single part of every $\calP_i$). Hence the inner minimum equals $e_{\calE'}(\calQ)$, and $r_{M_1 \vee \dots \vee M_k}(\calE') = \sum_{i=1}^k (n_i - 1)$ holds iff $\sum_{i=1}^k (n_i - |\calP_i|) + e_{\calE'}(\calQ) \ge \sum_{i=1}^k (n_i - 1)$ for all $\calP_i \ge \Pi(F_i)$, which rearranges to the stated inequality.
+\end{proof}
+
+\begin{remark}[Component-Count Reduction versus Hypergraphic Rank]\label{rem:rank}
+For any partition $\calQ$ of $U$ and $F \subseteq \calE$, the \emph{component-count reduction} $\rho_{\calQ}(F) := |\calQ| - c(F / \calQ)$ equals the graphic matroid rank of the primal clique graph $\bigcup_{e \in F} \binom{\iota(e)/\calQ}{2}$ on $\calQ$, and always satisfies $r_{\calM(F/\calQ)}(F) \le \rho_{\calQ}(F)$ (since every trimmed forest of $F/\calQ$ lies within the connected components of $F/\calQ$). Component-count reduction can strictly exceed Lorea's hypergraphic rank when $F$ contains edges of size $\ge 3$---for instance, on $|\calQ| = 3$ with a single $3$-edge $e$ meeting all three parts, $\rho_{\calQ}(\{e\}) = 3 - 1 = 2$ whereas $r_{\calM(\{e\}/\calQ)}(\{e\}) = 1$. However, equality can also hold with $3$-edges: on $|\calQ| = 3$, two parallel $3$-edges $e_1, e_2$ each meeting all three parts satisfy $\rho_{\calQ}(\{e_1, e_2\}) = 2 = r_{\calM(\{e_1, e_2\}/\calQ)}(\{e_1, e_2\})$ (as $\{e_1, e_2\}$ trims to a spanning tree of the three parts), and a $3$-edge contained inside a single part gives $0 = 0$. Whenever $\calP_i \ge \Pi(F_i)$ and $\calQ = \bigwedge_{j=1}^k \calP_j$, we have $|\calP_i| \le c(F_i / \calQ) = |\calQ| - \rho_{\calQ}(F_i)$, so Lemma~\ref{lem:preassigned} holds whenever $e_H(\calQ) + \sum_{i=1}^k (\rho_{\calQ}(F_i) - e_{F_i}(\calQ)) \ge k(|\calQ| - 1)$ for every partition $\calQ$ of $U$.
+\end{remark}
+
+\begin{lemma}[Boundary-Lifting Lemma at $k = 2$, $\ell = 6$]\label{lem:lifting-k2}
+Let $m \ge 3$, let $H_B = (S' \sqcup \{t\}, \calE_B, \iota_B)$ be a $6$-edge-connected loopless rank-$\le 3$ multihypergraph with $|S'| = m - 1 \ge 2$ and $d_{H_B}(t) = 6$, and let $J_1, J_2 \subseteq \delta_{H_B}(t)$ be disjoint nonempty subsets of edge IDs. Partition $\calE_B$ by edge ID into:
+\begin{itemize}[nosep]
+  \item $J_i^{(2)} := \{e \in J_i : |\iota_B(e)| = 2\}$ and $J_i^{(3)} := \{e \in J_i : |\iota_B(e)| = 3\}$ ($i = 1, 2$);
+  \item $U^{(2)} := \{e \in \delta_{H_B}(t) \setminus (J_1 \sqcup J_2) : |\iota_B(e)| = 2\}$ and $U^{(3)} := \{e \in \delta_{H_B}(t) \setminus (J_1 \sqcup J_2) : |\iota_B(e)| = 3\}$;
+  \item $E_2 := \{e \in \calE_B : t \notin \iota_B(e),\; |\iota_B(e)| = 2\}$ and $E_3 := \{e \in \calE_B : t \notin \iota_B(e),\; |\iota_B(e)| = 3\}$.
+\end{itemize}
+Set $F_1 := J_1^{(3)}$, $F_2 := J_2^{(3)}$, $T_0 := U^{(3)}$, and $\calE' := E_2 \sqcup E_3 \sqcup T_0$, and form the multihypergraph $\widetilde{H} := (S',\; F_1 \sqcup F_2 \sqcup \calE',\; \tilde{\iota})$, where $\tilde{\iota}(e) := \iota_B(e) \setminus \{t\}$ (size $2$) for $e \in F_1 \sqcup F_2 \sqcup T_0$ and $\tilde{\iota}(e) := \iota_B(e)$ for $e \in E_2 \sqcup E_3$. Then $\calE'$ partitions into $R' \sqcup B'$ such that $(S', F_1 \sqcup R', \tilde{\iota})$ and $(S', F_2 \sqcup B', \tilde{\iota})$ are both connected spanning multihypergraphs on $S'$.
+\end{lemma}
+
+\begin{proof}
+Because $F_1, F_2, T_0, E_2, E_3$ are pairwise disjoint subsets of the original edge-ID set $\calE_B$, all edge identities remain distinct in $\widetilde{H}$ and $(F_1 \sqcup F_2 \sqcup \calE') \setminus (F_1 \sqcup F_2) = \calE'$. We verify Lemma~\ref{lem:preassigned} (at $k = 2$) for $\widetilde{H}$ with pre-assigned sets $F_1, F_2$.
+
+Let $\calP_1 \ge \Pi(F_1)$ and $\calP_2 \ge \Pi(F_2)$ be partitions of $S'$, and set $\calQ := \calP_1 \wedge \calP_2 = \{Q_1, \dots, Q_q\}$. If $q = 1$, then $|\calP_1| = |\calP_2| = 1$ and $|\calP_1| + |\calP_2| - 2 = 0 \le e_{\calE'}(\calQ)$. Assume $q \ge 2$. Every $Q_j \in \calQ$ is a nonempty proper subset of $S' \sqcup \{t\}$ avoiding $t$, so $d_{H_B}(Q_j) \ge 6$ and $\sum_{j=1}^q d_{H_B}(Q_j) \ge 6q$. Partition the $6$ edge IDs of $\delta_{H_B}(t)$ relative to $\calQ$:
+\begin{itemize}[nosep]
+  \item $t_1 := e_{F_1}(\calQ)$ and $t_2 := e_{F_2}(\calQ)$ count $3$-edges in $J_1^{(3)}, J_2^{(3)}$ whose $S'$-trace crosses $\calQ$ (each counted twice in $\sum_{j=1}^q d_{H_B}(Q_j)$);
+  \item $t_0 := e_{T_0}(\calQ)$ counts $3$-edges in $U^{(3)}$ whose $S'$-trace crosses $\calQ$ (each counted twice, and belonging to $\calE'(\calQ)$);
+  \item $6 - t_1 - t_2 - t_0$ counts the remaining edge IDs of $\delta_{H_B}(t)$ whose non-$t$ vertices lie inside one part $Q_j$ (each counted once since $t \notin Q_j$).
+\end{itemize}
+Each of the $e_{\calE'}(\calQ) - t_0$ crossing edge IDs in $E_2 \sqcup E_3$ has size $\le 3$ and is counted at most $3$ times in $\sum_{j=1}^q d_{H_B}(Q_j)$. Summing gives
+\begin{align*}
+  6q \;\le\; \sum_{j=1}^q d_{H_B}(Q_j)
+  &\;\le\; 3\big(e_{\calE'}(\calQ) - t_0\big) + 2 t_0 + 2(t_1 + t_2) + (6 - t_1 - t_2 - t_0) \\
+  &\;=\; 3\,e_{\calE'}(\calQ) + 6 + (t_1 + t_2) - 2 t_0.
+\end{align*}
+Since $t_0 \ge 0$, we obtain $3\,e_{\calE'}(\calQ) \ge 6q - 6 - (t_1 + t_2)$, and by integrality,
+\[
+  e_{\calE'}(\calQ) \;\ge\; 2q - 2 - \left\lfloor \frac{t_1 + t_2}{3} \right\rfloor.
+\]
+Since $t_1 + t_2 \le |J_1| + |J_2| \le 6$, we check all three cases:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item $t_1 = t_2 = 0$: $e_{\calE'}(\calQ) \ge 2q - 2 \ge |\calP_1| + |\calP_2| - 2$.
+  \item Exactly one of $t_1, t_2$ is nonzero (without loss of generality $t_1 \ge 1, t_2 = 0$): since $J_2 \neq \emptyset$ and $J_1 \cap J_2 = \emptyset$, at least one edge ID of $\delta_{H_B}(t)$ lies in $J_2$ and is not counted in $t_1$, so $t_1 \le 5$ and $\lfloor t_1 / 3 \rfloor \le 1$, giving $e_{\calE'}(\calQ) \ge 2q - 3$. Meanwhile $t_1 \ge 1$ means some edge of $F_1$ joins two distinct parts of $\calQ$ that merge in $\calP_1 \ge \Pi(F_1)$, forcing $|\calP_1| \le q - 1$ and hence $|\calP_1| + |\calP_2| - 2 \le 2q - 3$.
+  \item Both $t_1 \ge 1$ and $t_2 \ge 1$: $\lfloor (t_1 + t_2)/3 \rfloor \le 2$ gives $e_{\calE'}(\calQ) \ge 2q - 4$, while $|\calP_1| \le q - 1$ and $|\calP_2| \le q - 1$ give $|\calP_1| + |\calP_2| - 2 \le 2q - 4$.
+\end{enumerate}
+By Lemma~\ref{lem:preassigned}, $\calE'$ contains disjoint $R_0', B_0'$ trimming to spanning trees of $S'/F_1$ and $S'/F_2$. Setting $R' := R_0' \sqcup (\calE' \setminus (R_0' \sqcup B_0'))$ and $B' := B_0'$ yields the desired partition.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} for $k = 2$ ($\ell^*(2) = 6$)]
+Suppose for contradiction that a counterexample exists at $k = 2, \ell = 6$, and choose $(G, S)$ minimizing $(|S|, |V(G)| + |E(G)|)$ lexicographically. If $|S| = 1$, two copies of the trivial tree $(\{s\}, \emptyset)$ suffice; if $|S| = 2$, Menger's Theorem yields $\lambda_G(s_1, s_2) \ge 6 \ge 2$ pairwise edge-disjoint simple paths between the two terminals. Hence $n := |S| \ge 3$.
+
+\medskip
+\noindent\textbf{Case 1: $G$ has a non-trivial tight $6$-cut.}
+By Lemma~\ref{lem:minCE}(2)--(3), $n \ge 4$ and there exists a cut $A \subsetneq V(G)$ with $2 \le |A \cap S| \le n - 2$ such that $E(G[A \setminus S]) = \emptyset$, every $w \in A \setminus S$ has $e_G(w, S') \ge 2$ and $e_G(w, B) \le 1$ (where $S' := A \cap S$, $B := V(G) \setminus A$), and the rank-$\le 3$ multihypergraph $H_B = (S' \sqcup \{t\}, \calE_B, \iota_B)$ of Lemma~\ref{lem:minCE}(3)(b) has $m = |S'| + 1 \ge 3$ vertices, $d_{H_B}(t) = 6$, $\lambda(H_B) \ge 6$, and a bijection $\phi : \delta_G(A) \xrightarrow{\sim} \delta_{H_B}(t)$.
+
+Contracting $A$ to a terminal $s_A$ produces $G / A$ with terminal set $S_1 := (S \setminus A) \sqcup \{s_A\}$ of size $n - |S'| + 1 < n$ (and $|S_1| \ge 3$) and $\lambda_{G/A}(S_1) \ge 6$. By minimality of $|S|$, $G / A$ contains $2$ pairwise edge-disjoint $S_1$-Steiner trees $T_1', T_2'$. Since $|S_1| \ge 3$, the boundary sets $I_i := E(T_i') \cap \delta_G(A)$ ($i = 1, 2$) are disjoint nonempty subsets of $\delta_G(A)$, so $J_i := \phi(I_i)$ ($i = 1, 2$) are disjoint nonempty subsets of $\delta_{H_B}(t)$. Let $(R', B')$ be the partition of $\calE'$ produced by Lemma~\ref{lem:lifting-k2}. Figure~\ref{fig:lift} illustrates how the two types of boundary edge lift.
+\par\input{lift.tex}
+Because $E(G[A \setminus S]) = \emptyset$ and every $w \in A \setminus S$ has $e_G(w, B) \le 1$, the internal edge set $E(G[A])$ (disjoint from $E(G / A) = E(G[B]) \sqcup \delta_G(A)$) partitions into pairwise disjoint edge subsets indexed bijectively by $F_1 \sqcup F_2 \sqcup \calE'$:
+\begin{itemize}[nosep]
+  \item single edges $f \in E(G[S'])$ for $f \in E_2$;
+  \item $3$-stars $\delta_G(w)$ ($w \in A \setminus S, e_G(w, B) = 0$) for $w \in E_3$;
+  \item $2$-edge paths $\delta_G(w_e) \setminus \{e\} = \{w_e x_e, w_e y_e\}$ ($e \in \delta_G(A)$ with $A$-endpoint $w_e \in A \setminus S$) for $\phi(e) = w_e \in F_1 \sqcup F_2 \sqcup T_0$.
+\end{itemize}
+Realizing $F_1 \sqcup R'$ as $H_1 \subseteq G[A]$ and $F_2 \sqcup B'$ as $H_2 \subseteq G[A]$ produces two pairwise edge-disjoint connected subgraphs $H_1, H_2 \subseteq G[A]$ such that each $H_i$ spans $S'$ together with the $A$-endpoint $a_e$ of every $e \in I_i$ (if $a_e \in S'$, then $a_e \in S' \subseteq V(H_i)$; if $a_e = w_e \in A \setminus S$, then $\phi(e) = w_e \in F_i$ so $\{w_e x_e, w_e y_e\} \subseteq H_i$). Deleting $s_A$ splits $T_i'$ into $|I_i|$ tree components in $G[B]$, each incident to its unique $e \in I_i$ and thereby connected to $H_i$. Hence $(T_i' - s_A) \cup I_i \cup H_i$ ($i = 1, 2$) are two pairwise edge-disjoint connected subgraphs of $G$ spanning $S$. Taking a spanning tree of each yields $2$ pairwise edge-disjoint $S$-Steiner trees in $G$, contradiction.
+
+\medskip
+\noindent\textbf{Case 2: $G$ has no non-trivial tight $6$-cut.}
+By Lemma~\ref{lem:minCE}(4), $G$ corresponds to a $6$-edge-connected loopless rank-$\le 3$ multihypergraph $H = (S, \calE, \iota)$. For any partition $\calQ$ of $S$ into $q$ parts: if $q = 1$, $e_H(\calQ) = 0 = 2(1 - 1)$; if $q \ge 2$, then $3\,e_H(\calQ) \ge \sum_{Q \in \calQ} d_H(Q) \ge 6q$, so $e_H(\calQ) \ge 2q > 2q - 2$. Hence $e_H(\calP_1 \wedge \calP_2) \ge 2|\calP_1 \wedge \calP_2| - 2 \ge |\calP_1| + |\calP_2| - 2$ for all partitions $\calP_1, \calP_2$ of $S$. By Lemma~\ref{lem:preassigned} (with $k = 2$, $F_1 = F_2 = \emptyset$), $H$ admits a $2$-packing, which lifts via Section~\ref{sec:prelim} to $2$ pairwise edge-disjoint $S$-Steiner trees in $G$, contradiction.
+\end{proof}
+
+%======================================================================
+\section{Common Framework for \texorpdfstring{$k \ge 3$}{k >= 3}: Odd-\texorpdfstring{$\ell$}{l} Cut-Tree, Iterative Rounding, and Atom Gluing}\label{sec:framework}
+%======================================================================
+
+Throughout Sections~\ref{sec:framework}--\ref{sec:claimC}, fix an integer $k \ge 3$, an \emph{odd} integer $\ell \ge \frac{124}{25}k = 4.96k$ (in particular $\ell \ge 15 > 4k$), and set $u := k - 2 \ge 1$. Suppose for contradiction that there exists a finite multigraph $G = (S \sqcup W, E)$ with nonempty terminal set $S$ and $\lambda_G(S) \ge \ell$ having no $k$ pairwise edge-disjoint $S$-Steiner trees, and choose $(G, S)$ minimizing $(|S|, |V(G)| + |E(G)|)$ lexicographically. As in Section~\ref{sec:k2}, $|S| = 1$ is trivial and $|S| = 2$ follows from Menger's Theorem ($\lambda_G(s_1, s_2) \ge \ell \ge k$), so $|S| \ge 3$. Therefore Lemma~\ref{lem:minCE}(1)--(2) applies verbatim to $G$: $G$ is connected, loopless, edge-critical, bridgeless, every $w \in W$ has $d_G(w) = 3$ with $3$ distinct neighbors, and $G$ has no non-singleton trivial tight $\ell$-cut.
+
+The strategy of this section is to decompose $G$ along all non-trivial tight $\ell$-cuts into tight-cut-free rank-$\le 3$ atoms arranged in a rooted tree $\Tcut$ (Lemma~\ref{lem:cut-tree}), establish a weighted single-matroid iterative rounding tool (Lemma~\ref{lem:kls}), pack the root atom and $3$-port child atoms directly (Lemmas~\ref{lem:root-atom} and~\ref{lem:m3}), and reduce the general child-atom lifting step ($m_a \ge 4$) to finding a fractional base satisfying vertex LP degree budgets (Lemmas~\ref{lem:cut-id}--\ref{lem:gluing}). Figure~\ref{fig:ports} shows the contractions at a non-root node.
+\par\input{ports.tex}\pagebreak
+\begin{lemma}[Odd-$\ell$ Global Laminarity and Atom Cut-Tree $\Tcut$]\label{lem:cut-tree}
+Fix an arbitrary terminal $s_0 \in S$, and define the family of non-trivial tight $\ell$-cuts oriented away from $s_0$:
+\[
+  \Fnt \;:=\; \big\{X \subsetneq V(G) : s_0 \notin X,\;\; 2 \le |X \cap S| \le |S| - 2,\;\; d_G(X) = \ell\big\}.
+\]
+Then:
+\begin{enumerate}[label=\textup{(\arabic*)}]
+  \item \emph{Global laminarity and unique terminal intersections:} $\Fnt$ is laminar on $V(G)$ (for all $X, Y \in \Fnt$, either $X \cap Y = \emptyset$, $X \subseteq Y$, or $Y \subseteq X$), and distinct sets in $\Fnt$ have distinct intersections with $S$.
+  \item \emph{Atom cut-tree $\Tcut$ and tight-cut-free atoms $H_a$:} Let $\Tcut$ be the rooted tree given by the Hasse diagram of $\Fnt \cup \{V(G)\}$ ordered by inclusion, with root $r$ representing $X_r := V(G)$. For each node $a \in V(\Tcut)$ (representing $X_a$ with children $c_1, \dots, c_d$ representing the maximal cuts $X_{c_1}, \dots, X_{c_d} \subsetneq X_a$ in $\Fnt$), let $G_a$ be the \emph{atom multigraph} obtained from $G$ by contracting $V(G) \setminus X_a$ to a \emph{parent port vertex} $t_0$ (when $a \neq r$) and contracting each $X_{c_j}$ to a \emph{child port vertex} $t_{c_j}$. Let $P_a$ be the set of terminals in $X_a \setminus \bigcup_{j=1}^d X_{c_j}$ together with all port vertices of $G_a$, and let $W_a := W \cap (X_a \setminus \bigcup_{j=1}^d X_{c_j})$. Then:
+  \begin{enumerate}[label=\textup{(\alph*)}]
+    \item $m_a := |P_a| \ge 3$ (and when $a \neq r$, $|P_a \setminus \{t_0\}| \ge 2$).
+    \item $W_a$ is an independent set in $G_a$, and every $w \in W_a$ has $3$ distinct neighbors in $P_a$.
+    \item Replacing each $w \in W_a$ by the $3$-edge $N_{G_a}(w) \in \binom{P_a}{3}$ yields a loopless rank-$\le 3$ multihypergraph $H_a$ on $P_a$ (preserving all edge IDs) such that every port vertex $t \in P_a$ has $d_{H_a}(t) = \ell$, every nonempty proper $Z \subsetneq P_a$ satisfies $d_{H_a}(Z) \ge \ell$, and every $Z \subsetneq P_a$ with $2 \le |Z| \le |P_a| - 2$ satisfies $d_{H_a}(Z) \ge \ell + 1$ (\emph{tight-cut-freeness}).
+  \end{enumerate}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(1) No $S$-crossing.} Suppose $X, Y \in \Fnt$ cross on $S$, i.e., $(X \cap Y) \cap S$, $(X \setminus Y) \cap S$, and $(Y \setminus X) \cap S$ are all nonempty (and $s_0 \in (V \setminus (X \cup Y)) \cap S$). Then $X \cap Y$, $X \cup Y$, $X \setminus Y$, and $Y \setminus X$ all separate $S$ and therefore have cut size $\ge \ell$. Write $\alpha_1 := e_G(X \cap Y, X \setminus Y)$, $\alpha_2 := e_G(X \cap Y, Y \setminus X)$, $\alpha_3 := e_G(X \cap Y, V \setminus (X \cup Y))$, $\alpha_4 := e_G(X \setminus Y, Y \setminus X)$, and $\alpha_5 := e_G(X \setminus Y, V \setminus (X \cup Y))$. Cut submodularity $d_G(X \cap Y) + d_G(X \cup Y) + 2\alpha_4 = 2\ell$ forces $d_G(X \cap Y) = d_G(X \cup Y) = \ell$ and $\alpha_4 = 0$; cut posimodularity $d_G(X \setminus Y) + d_G(Y \setminus X) + 2\alpha_3 = 2\ell$ forces $d_G(X \setminus Y) = d_G(Y \setminus X) = \ell$ and $\alpha_3 = 0$. Substituting $\alpha_3 = \alpha_4 = 0$ into $d_G(X \cap Y) = \alpha_1 + \alpha_2 = \ell$, $d_G(X \setminus Y) = \alpha_1 + \alpha_5 = \ell$, and $d_G(X) = \alpha_2 + \alpha_5 = \ell$ yields $2(\alpha_1 + \alpha_2 + \alpha_5) = 3\ell$, contradicting that $\ell$ is odd.
+
+\emph{Unique terminal intersections.} Fix $A \subseteq S \setminus \{s_0\}$ ($2 \le |A| \le |S| - 2$) and let $\calF_A := \{Z \in \Fnt : Z \cap S = A\}$. If $\calF_A \neq \emptyset$, cut submodularity shows $\calF_A$ is closed under $\cap$ and $\cup$, so it has a unique minimum $X_{\min}$ and a unique maximum $X_{\max}$ under inclusion, with $X_{\min} \subseteq X_{\max}$. Suppose for contradiction that $U := X_{\max} \setminus X_{\min} \neq \emptyset$. Then $U \subseteq W$, so every $w \in U$ has $d_G(w) = 3$. Fix $s_1 \in A \subseteq X_{\min}$. By Menger's Theorem, since $\lambda_G(s_1, s_0) \ge \ell$, there exist $\ell$ pairwise edge-disjoint simple $(s_1, s_0)$-paths $P_1, \dots, P_\ell$; set $P := \bigcup_{i=1}^\ell E(P_i)$. Every $P_i$ crosses every cut $Z' \in \calF_A$ at least once, forcing $\delta_G(Z') \subseteq P$ for all $Z' \in \calF_A$ (in particular $\delta_G(X_{\min}), \delta_G(X_{\max}) \subseteq P$). Because every $P_i$ is simple, each $w \in U$ is an internal vertex of every $P_i$ visiting it, so $w$ has even degree ($0$ or $2$) in $P$. Since $d_G(w) = 3$, there exists an edge $e^* \in \delta_G(w) \setminus P$. Because $e^* \notin \delta_G(X_{\min}) \cup \delta_G(X_{\max})$, both endpoints of $e^*$ lie in $U \subseteq W$. By edge-criticality (Lemma~\ref{lem:minCE}(1)), $e^*$ crosses some tight $\ell$-cut $Z$ separating $S$, oriented with $s_0 \notin Z$. Since both endpoints of $e^*$ lie in $W$, neither $Z$ nor $V \setminus Z$ is a singleton, so Lemma~\ref{lem:minCE}(2) gives $Z \in \Fnt$. Since $Z$ and $X_{\min}$ do not cross on $S$, one of four cases holds:
+\begin{itemize}[nosep]
+  \item $Z \cap S = A$: set $Z' := Z \in \calF_A$.
+  \item $Z \cap S \subsetneq A$: submodularity gives $Z' := Z \cup X_{\min} \in \calF_A$, and since both endpoints of $e^*$ lie in $U$ (disjoint from $X_{\min}$), $e^* \in \delta_G(Z')$.
+  \item $A \subsetneq Z \cap S$: submodularity gives $Z' := Z \cap X_{\max} \in \calF_A$, and since both endpoints of $e^*$ lie in $U \subseteq X_{\max}$, $e^* \in \delta_G(Z')$.
+  \item $(Z \cap S) \cap A = \emptyset$: posimodularity gives $Z' := X_{\max} \setminus Z \in \calF_A$, and since both endpoints of $e^*$ lie in $U \subseteq X_{\max}$, $e^* \in \delta_G(Z')$.
+\end{itemize}
+In all four cases $e^* \in \delta_G(Z') \subseteq P$, contradicting $e^* \notin P$. Hence $U = \emptyset$ and $|\calF_A| \le 1$.
+
+\emph{Global laminarity on $V(G)$.} For distinct $X, Y \in \Fnt$, they do not cross on $S$ and $X \cap S \neq Y \cap S$: if $X \cap S \subsetneq Y \cap S$, submodularity gives $X \cup Y \in \Fnt$ with $(X \cup Y) \cap S = Y \cap S$, forcing $X \cup Y = Y$ ($X \subseteq Y$); symmetrically $Y \cap S \subsetneq X \cap S \implies Y \subseteq X$; and if $(X \cap S) \cap (Y \cap S) = \emptyset$, posimodularity gives $X \setminus Y \in \Fnt$ with $(X \setminus Y) \cap S = X \cap S$, forcing $X \setminus Y = X$ ($X \cap Y = \emptyset$).
+
+\medskip
+\noindent\emph{(2)}
+\begin{itemize}
+  \item \emph{(a)} At the root $r$, $s_0 \in P_r$. Since $|S| \ge 3$, $|P_r| = 1$ is impossible; if $P_r = \{s_0, x\}$, then either $x \in S$ (giving $|S| = 2$) or $x = t_{c_1}$ (giving $|X_{c_1} \cap S| = |S| - 1 > |S| - 2$, contradicting $X_{c_1} \in \Fnt$). At $a \neq r$, let $S' := P_a \setminus \{t_0\}$. Then $S' \neq \emptyset$ (as $|X_a \cap S| \ge 2$); if $S' = \{x\}$, then either $x \in S$ (giving $|X_a \cap S| = 1 < 2$) or $x = t_{c_1}$ (giving $X_{c_1} \cap S = X_a \cap S$ with $X_{c_1} \subsetneq X_a$, contradicting~(1)). Hence $|S'| \ge 2$ and $m_a = |P_a| \ge 3$.
+  \item \emph{(b)} If $e = w_1 w_2$ joined two vertices of $W_a$, Lemma~\ref{lem:minCE}(1)--(2) would place $e$ across some $Z \in \Fnt$, impossible because no cut in $\Fnt$ splits $X_a \setminus \bigcup_j X_{c_j}$. By Lemma~\ref{lem:minCE}(1), no $w \in W_a$ has $\ge 2$ edges to a terminal in $P_a$. Moreover, no $w \in W_a$ has $\ge 2$ edges to a contracted port vertex $t_C$ (representing $C \in \{X_{c_1}, \dots, X_{c_d}, V(G) \setminus X_a\}$), for otherwise $d_G(C \cup \{w\}) \le d_G(C) - 2 + 1 = \ell - 1 < \ell$ while $(C \cup \{w\}) \cap S = C \cap S$ separates $S$, contradiction.
+  \item \emph{(c)} By~(b), $H_a$ is a loopless rank-$\le 3$ multihypergraph on $P_a$, and for every port vertex $t_C$ ($C \in \{X_{c_1}, \dots, X_{c_d}, V(G) \setminus X_a\}$), $\delta_{H_a}(t_C)$ bijects with $\delta_G(C)$, giving $d_{H_a}(t_C) = \ell$. For any nonempty proper $Z \subsetneq P_a$, expanding each port vertex in $Z$ to its contracted set in $G$ and adding $\{w \in W_a : |N_{G_a}(w) \cap Z| \ge 2\}$ produces $\widehat{Z} \subsetneq V(G)$ separating $S$ with $d_{H_a}(Z) = d_G(\widehat{Z}) \ge \ell$. Suppose $2 \le |Z| \le |P_a| - 2$ and $d_{H_a}(Z) = \ell$. Each vertex of $P_a$ represents at least one terminal, and each shore contains at least two vertices of $P_a$, so both $|\widehat{Z} \cap S| \ge 2$ and $|(V \setminus \widehat{Z}) \cap S| \ge 2$. Let $Y \in \{\widehat{Z}, V \setminus \widehat{Z}\}$ be the side avoiding $s_0$, and let $Z_Y \in \{Z, P_a \setminus Z\}$ be the corresponding subset of $P_a$ (so $2 \le |Z_Y| \le |P_a| - 2$ and $Y \in \Fnt$). When $a = r$, $X_r = V(G)$ so $Y \subsetneq X_r$. When $a \neq r$, $s_0 \in V(G) \setminus X_a$ is contracted into $t_0$, so $s_0 \notin Y$ forces $t_0 \notin Z_Y$ and therefore $Y = \widehat{Z_Y} \subseteq X_a$; moreover $Y \neq X_a$ because $Y = X_a$ would force $Z_Y = P_a \setminus \{t_0\}$ of size $|P_a| - 1 > |P_a| - 2$. Thus $Y \subsetneq X_a$ in both cases. By global laminarity~(1) and maximality of the children $X_{c_j}$ of $a$ in $\Tcut$, we must have $Y \subseteq X_{c_j}$ for some $j$, forcing $Z_Y \subseteq \{t_{c_j}\}$ and $|Z_Y| \le 1$, contradicting $|Z_Y| \ge 2$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Weighted-KLS Iterative Rounding on a Single Matroid]\label{lem:kls}
+Let $M^*$ be a matroid on a finite ground set $E^* = \widetilde{H}_0^+ \sqcup Q$ with vertex set $S'$, where each $e \in \widetilde{H}_0^+$ has incidence subset $\iota(e) \subseteq S'$ of size $|\iota(e)| \le 3$ and vertex weights $w(e, v) = 1$ ($v \in \iota(e)$), each $e \in Q$ has $|\iota(e)| = 2$ and vertex weights $w(e, v) = \frac{1}{2}$ ($v \in \iota(e)$), and $w(e, v) = 0$ for all $v \notin \iota(e)$. For each $v \in S'$, set $Q_v := \{e \in Q : v \in \iota(e)\}$, $\delta_E(v) := \{e \in E : v \in \iota(e)\}$ (for $E \subseteq E^*$), and
+\[
+  L_v(x) \;:=\; \sum_{e \in \widetilde{H}_0^+ :\, v \in \iota(e)} x_e + \frac{1}{2} \sum_{e \in Q_v} x_e \qquad (x \in \mathbb{R}^{E^*}),
+\]
+writing $L_v(F^*) := L_v(\chi(F^*))$ for $F^* \subseteq E^*$. Let $\Wtight \subseteq S'$, and suppose targets $\{B_v\}_{v \in \Wtight}$ satisfy $B_v \in \mathbb{Z}$ whenever $Q_v = \emptyset$ and $B_v \in \frac{1}{2}\mathbb{Z}$ whenever $Q_v \neq \emptyset$. If there exists $y \in \Pbase(M^*)$ with $L_v(y) \le B_v$ for all $v \in \Wtight$, then there exists an integral base $F^* \in \mathcal{B}(M^*)$ such that
+\[
+  L_v(F^*) \;\le\; \begin{cases} B_v + 2 & \text{if } Q_v = \emptyset, \\[3pt] B_v + \frac{5}{2} & \text{if } Q_v \neq \emptyset \end{cases}
+  \qquad \text{for every } v \in \Wtight.
+\]
+\end{lemma}
+
+\begin{proof}
+Maintain a current ground set $E \subseteq E^*$, a deletion/contraction minor $M$ of $M^*$ on $E$, an active constraint set $\mathcal{W} \subseteq \Wtight$, an integral partial base $F^* \subseteq E^* \setminus E$, and residual targets $B_v^{\mathrm{cur}}$ (preserving $B_v^{\mathrm{cur}} \in \mathbb{Z}$ if $Q_v = \emptyset$ and $\in \frac{1}{2}\mathbb{Z}$ if $Q_v \neq \emptyset$), initialized to $E = E^*$, $M = M^*$, $\mathcal{W} = \Wtight$, $F^* = \emptyset$, and $B_v^{\mathrm{cur}} = B_v$. Write $L_v^{\mathrm{cur}}(x) := \sum_{e \in \delta_E(v)} w(e, v)\,x_e$. The loop maintains the invariant that the polytope $\mathcal{K} := \Pbase(M) \cap \{x \in \mathbb{R}^E : L_v^{\mathrm{cur}}(x) \le B_v^{\mathrm{cur}}\ \forall v \in \mathcal{W}\}$ is nonempty.
+
+At each iteration:
+\begin{enumerate}[label=\arabic*.]
+  \item If $E = \emptyset$ or $\mathcal{W} = \emptyset$, pick any integral base $F_{\mathrm{rem}} \in \mathcal{B}(M)$ (nonempty since $\Pbase(M)$ is nonempty and integral), replace $F^* \leftarrow F^* \sqcup F_{\mathrm{rem}}$, and terminate with $F^* \in \mathcal{B}(M^*)$. If $E=\emptyset$, feasibility gives $B_v^{\mathrm{cur}}\ge0$ for each remaining constraint, so $L_v(F^*)\le B_v$.
+  \item Otherwise, $E \neq \emptyset$ and $\mathcal{W} \neq \emptyset$. Since $\mathcal{K} \subseteq [0, 1]^E$ is a nonempty bounded polytope, choose an extreme point $x$ of $\mathcal{K}$.
+  \item If $E_0 := \{e \in E : x_e = 0\}$ or $E_1 := \{e \in E : x_e = 1\}$ is nonempty: then $E_1$ is independent in $M$ (as $|A| = x(A) \le r_M(A)$ for all $A \subseteq E_1$) and deleting $E_0$ preserves rank ($r_M(E \setminus E_0) \ge x(E \setminus E_0) = r_M(E)$). For any $A \subseteq E' := E \setminus (E_0 \sqcup E_1)$,
+  \[
+    x(A) \;=\; x(A \sqcup E_1) - |E_1| \;\le\; r_M(A \sqcup E_1) - r_M(E_1) \;=\; r_{(M \setminus E_0) / E_1}(A),
+  \]
+  with equality at $A = E'$ since $x(E' \sqcup E_1) = x(E \setminus E_0) = r_M(E \setminus E_0)$. Thus $x|_{E'} \in \Pbase((M \setminus E_0) / E_1)$. Update $F^* \leftarrow F^* \sqcup E_1$, $E \leftarrow E'$, $M \leftarrow (M \setminus E_0) / E_1$, and $B_v^{\mathrm{cur}} \leftarrow B_v^{\mathrm{cur}} - \sum_{e \in E_1 \cap \delta_E(v)} w(e, v)$ for all $v \in \mathcal{W}$ (preserving integrality when $Q_v = \emptyset$ and half-integrality when $Q_v \neq \emptyset$); $x|_{E'}$ witnesses nonemptiness of the new polytope.
+  \item Otherwise, $0 < x_e < 1$ for every $e \in E$ and $\mathcal{W} \neq \emptyset$. Because $r_M(\emptyset) = 0$ and $r_M$ is submodular, the family $\{A \subseteq E : x(A) = r_M(A)\}$ of tight rank sets is closed under union and intersection; by standard matroid uncrossing, its characteristic vectors are spanned by a strict chain $\emptyset \neq A_1 \subsetneq A_2 \subsetneq \dots \subsetneq A_p \subseteq E$. Extending to a basis of $\mathbb{R}^E$ using tight vertex constraints yields $\mathcal{W}' \subseteq \mathcal{W}$ (with $L_v^{\mathrm{cur}}(x) = B_v^{\mathrm{cur}}$ for $v \in \mathcal{W}'$) such that $\{\chi(A_1), \dots, \chi(A_p)\} \cup \{w(\cdot, v)|_E : v \in \mathcal{W}'\}$ is linearly independent and $p + |\mathcal{W}'| = |E|$.
+
+  We claim that some $v \in \mathcal{W}'$ satisfies $\sum_{e \in \delta_E(v)} w(e, v)(1 - x_e) < 3$. Assign $3$ tokens to each $e \in E$ (total supply $3|E|$): send $3x_e$ tokens to the smallest $A_j$ containing $e$ (leaving $3x_e > 0$ unassigned if $e \notin A_p$), and send $w(e, v)(1 - x_e)$ tokens to each $v \in \iota(e) \cap \mathcal{W}'$.
+  \begin{itemize}[nosep]
+    \item Each $e \in \widetilde{H}_0^+ \cap E$ distributes at most $3x_e + |\iota(e) \cap \mathcal{W}'|(1 - x_e) \le 3$ tokens (with equality iff $e \in A_p$ and $|\iota(e) \cap \mathcal{W}'| = 3$).
+    \item Each $e \in Q \cap E$ distributes at most $3x_e + 2 \cdot \frac{1}{2}(1 - x_e) = 2x_e + 1 < 3$ tokens strictly (since $0 < x_e < 1$).
+    \item Each $A_j$ ($j = 1, \dots, p$, setting $A_0 := \emptyset$) receives $3\,x(A_j \setminus A_{j-1}) = 3(r_M(A_j) - r_M(A_{j-1})) \ge 3$ tokens, because $x > 0$ on $A_j \setminus A_{j-1} \neq \emptyset$ forces the integer $r_M(A_j) - r_M(A_{j-1}) \ge 1$.
+  \end{itemize}
+  If every $v \in \mathcal{W}'$ received $\ge 3$ tokens, total demand would be $\ge 3(p + |\mathcal{W}'|) = 3|E|$, forcing equality everywhere: $Q \cap E = \emptyset$, $E = A_p$ (so $p \ge 1$), and $|\iota(e) \cap \mathcal{W}'| = 3$ for every $e \in E$. Then $\sum_{v \in \mathcal{W}'} w(\cdot, v)|_E = \sum_{v \in \mathcal{W}'} \chi(\delta_E(v)) = 3\,\chi(A_p)$, contradicting linear independence.
+
+  Hence some $v \in \mathcal{W}'$ satisfies $\sum_{e \in \delta_E(v)} w(e, v)(1 - x_e) < 3$. Adding $L_v^{\mathrm{cur}}(x) = B_v^{\mathrm{cur}}$ gives $\sum_{e \in \delta_E(v)} w(e, v) < B_v^{\mathrm{cur}} + 3$. Since both sides lie in $\mathbb{Z}$ if $Q_v = \emptyset$ and in $\frac{1}{2}\mathbb{Z}$ if $Q_v \neq \emptyset$, this implies
+  \[
+    \sum_{e \in \delta_E(v)} w(e, v) \;\le\; \begin{cases} B_v^{\mathrm{cur}} + 2 & \text{if } Q_v = \emptyset, \\ B_v^{\mathrm{cur}} + \frac{5}{2} & \text{if } Q_v \neq \emptyset. \end{cases}
+  \]
+  Dropping $v$ from $\mathcal{W}$ guarantees the stated bound at $v$ for every future completion of $F^*$ (because adding all remaining edges of $\delta_E(v)$ already obeys the bound).
+\end{enumerate}
+Since $|E| + |\mathcal{W}|$ strictly decreases at every non-terminal iteration, the algorithm terminates with the required integral base $F^* \in \mathcal{B}(M^*)$.
+\end{proof}
+
+\subsection{Top-Down Subtree-Gluing Induction on \texorpdfstring{$\Tcut$}{T\_cut} and the Root Atom}
+
+We process $V(\Tcut)$ top-down starting at the root $r$. For a prefix subtree $U \subseteq V(\Tcut)$ containing $r$, let $G_U$ be the multigraph obtained from $G$ by contracting each maximal unexpanded cut $X_c$ ($c \notin U$, parent of $c$ in $U$) into its port vertex $t_c$. We maintain $k$ pairwise edge-disjoint trees $T_1, \dots, T_k$ in $G_U$ satisfying:
+\begin{itemize}[nosep]
+  \item \textbf{(Spanning)} Each $T_i$ spans all terminals in $V(G_U) \cap S$ and all unexpanded port vertices $t_c$;
+  \item \textbf{($\mathcal{I}_u$ Unused-Edge Invariant)} At every unexpanded port vertex $t_c$, all $k$ trees $T_1, \dots, T_k$ are incident to $t_c$, and at least $u = k - 2$ edges of $\delta_{G_U}(t_c)$ are unused by $T_1 \cup \dots \cup T_k$.
+\end{itemize}
+Reaching $U = V(\Tcut)$ gives $G_{V(\Tcut)} = G$, yielding $k$ pairwise edge-disjoint $S$-Steiner trees in $G$ and contradicting the choice of $G$.
+
+\begin{lemma}[Base Case: Root Atom $H_r$, All $\ell \ge 4k$]\label{lem:root-atom}
+At $U = \{r\}$, the root atom $G_{\{r\}} = G_r$ admits $k$ pairwise edge-disjoint trees $T_1, \dots, T_k$ spanning $P_r$ and satisfying $(\mathcal{I}_u)$.
+\end{lemma}
+
+\begin{proof}
+On the loopless rank-$\le 3$ multihypergraph $H_r = (P_r, \calE_r)$ ($|P_r| \ge 3$), let $M_0 := \calM(H_r)$ be Lorea's matroid on $\calE_r$, and let $M^* := M_0 \vee \dots \vee M_0$ ($k$ copies). Set $z_e := \frac{3k}{\ell} \in (0, 1)$ for all $e \in \calE_r$ (since $\ell \ge 4k > 3k$). By~\eqref{eq:EU} and Lorea's rank formula (Section~\ref{sec:classical}), for any $k$-tuple of partitions $(\calP_1, \dots, \calP_k)$ of $P_r$ with common refinement $\calP = (Q_1, \dots, Q_q) := \bigwedge_{i=1}^k \calP_i$: if $q = 1$, $\sum_{i=1}^k (|P_r| - |\calP_i|) = k(|P_r| - 1)$; if $q \ge 2$, then $3\,e_{H_r}(\calP) \ge \sum_{j=1}^q d_{H_r}(Q_j) \ge \ell q$, so $z(\calE_r(\calP)) \ge kq > k(q - 1) \ge \sum_{i=1}^k (|\calP_i| - 1)$. Hence $r(M^*) = k(|P_r| - 1)$ and there exists $y \in \Pbase(M^*)$ with $y \le z$.
+
+For every tight vertex $v \in \Wtight := \{v \in P_r : d_{H_r}(v) = \ell\}$, we have $L_v(y) \le L_v(z) = 3k \in \mathbb{Z}$. Applying Lemma~\ref{lem:kls} (with $Q = \emptyset$ and $B_v := 3k \in \mathbb{Z}$) yields an integral base $F^* = F_1^* \sqcup \dots \sqcup F_k^* \in \mathcal{B}(M^*)$ with $|F^* \cap \delta_{H_r}(v)| \le 3k + 2 \le \ell - (k - 2) = \ell - u$ (since $\ell \ge 4k$). Each $F_i^*$ is a base of $M_0$ and therefore trims to a spanning tree $T_i'$ of $P_r$. Realize $T_i'$ inside $G_r$ by keeping each $2$-edge of $F_i^* \cap E(G_r[P_r])$ directly and replacing each $3$-edge $e \in F_i^* \cap W_r$ trimmed to $\{x, y\}$ by the $2$-edge path $x - w_e - y$. Because distinct $3$-edges correspond to distinct Steiner vertices $w_e \in W_r$, this subdivides edges of $T_i'$ with pairwise distinct degree-$2$ vertices outside $P_r$, producing $k$ pairwise edge-disjoint trees $T_1, \dots, T_k$ in $G_r$ spanning $P_r$. Since each $2$-edge of $F^*$ incident to $v$ uses $1$ edge at $v$ and each $3$-edge of $F^*$ containing $v$ uses at most $1$ edge at $v$, every tight vertex (hence every child port $t_c$) has at most $|F^* \cap \delta_{H_r}(v)| \le \ell - u$ used edges and therefore retains at least $u$ unused edges. Because $|P_r| \ge 3$, every spanning tree $T_i$ is incident to every $t_c$, verifying $(\mathcal{I}_u)$.
+\end{proof}
+
+\subsection{Child Atom Notation and \texorpdfstring{$m_a = 3$}{m\_a = 3} Child Atoms}\label{sec:child-setup}
+
+Let $a \in V(\Tcut) \setminus \{r\}$ be a child of some node in the current prefix subtree $U$, with unexpanded port vertex $t_a$ in $G_U$, atom graph $G_a$, and tight-cut-free multihypergraph $H_a$ on $P_a = S' \sqcup \{t_0\}$ ($n' := |S'| = m_a - 1 \ge 2$). The already-packed trees $T_1, \dots, T_k$ in $G_U$ partition $\delta_{G_U}(t_a) = \delta_{G_a}(t_0) = \delta_{H_a}(t_0)$ into pairwise disjoint sets $I_0, I_1, \dots, I_k$, where $I_i := E(T_i) \cap \delta_{G_U}(t_a)$ satisfies $|I_i| \ge 1$ ($i = 1, \dots, k$) and $I_0$ is the set of unused edges with $|I_0| \ge u = k - 2$. Deleting $t_a$ from $T_i$ breaks $T_i$ into $|I_i|$ vertex-disjoint tree components, each incident to a unique edge of $I_i$.
+
+In $H_a$, every edge of $\delta_{H_a}(t_0)$ is either a $2$-edge $\{t_0, x\}$ ($x \in S'$) or a $3$-edge $\{t_0, x, y\}$ ($x, y \in S'$ distinct, corresponding to a Steiner vertex $w_e \in W_a$ with neighbors $t_0, x, y$). Retaining all edge IDs from $H_a$, define:
+\begin{itemize}[nosep]
+  \item $H_0 = H_0^{(2)} \sqcup H_0^{(3)}$: the internal $2$-edges and $3$-edges of $H_a$ contained in $S'$;
+  \item $I_0^{(3)}$: the $3$-edges $\{t_0, x, y\} \in I_0$, regarded as size-$2$ edges $\{x, y\}$ on $S'$ (available to any color as $x - w_e - y$);
+  \item $H_0^+ := H_0^{(3)} \sqcup H_0^{(2)} \sqcup I_0^{(3)}$, with $E_3(H_0^+) := H_0^{(3)}$ and $E_2(H_0^+) := H_0^{(2)} \sqcup I_0^{(3)}$;
+  \item $E_i$ ($i = 1, \dots, k$): the $3$-edges $\{t_0, x, y\} \in I_i$, regarded as size-$2$ edges $\{x, y\}$ on $S'$ (exclusive to color $i$), $Q := \bigsqcup_{i=1}^k E_i$, and $\Ctot := |Q|$;
+  \item $b^{(i)}$: the number of $2$-edges in $I_i$, so $u_i := |I_i| = |E_i| + b^{(i)} \ge 1$ for every $i \in \{1, \dots, k\}$;
+  \item for each $v \in S'$: $b_v^{\used}$ (resp.\ $b_{0, v}$) is the number of $2$-edges $\{t_0, v\}$ in $I_1 \sqcup \dots \sqcup I_k$ (resp.\ $I_0$), $b_v := b_v^{\used} + b_{0, v}$, $Q_v := \{e \in Q : v \in \iota(e)\}$, $c_v := |Q_v|$, $c_{0, v} := |\{e \in I_0^{(3)} : v \in \iota(e)\}|$, $a_v := |\{e \in H_0^{(3)} : v \in \iota(e)\}|$, $h_v^{(2)} := |\{e \in H_0^{(2)} : v \in \iota(e)\}|$, and $h_v := |\delta_{H_0^+}(v)| = a_v + h_v^{(2)} + c_{0, v} = d_{H_a}(v) - b_v - c_v$.
+\end{itemize}
+
+\begin{lemma}[Inductive Step for $m_a = 3$ Child Atoms, All $\ell \ge 4k - 5$]\label{lem:m3}
+If $m_a = 3$ ($n' = 2$, $S' = \{x_1, x_2\}$), then $T_1, \dots, T_k$ lift into $G_{U \cup \{a\}}$ preserving \textup{(Spanning)} and $(\mathcal{I}_u)$.
+\end{lemma}
+
+\begin{proof}
+Here $H_0$ consists of $h := |H_0|$ parallel $2$-edges $\{x_1, x_2\}$, $I_0$ has $b_0 := b_{0, x_1} + b_{0, x_2}$ $2$-edges and $c_0 := |I_0^{(3)}|$ $3$-edges ($b_0 + c_0 = |I_0| \ge u = k - 2$), $c := c_0 + \Ctot$ is the total number of $3$-edges at $t_0$, and $p_3 := |\{i \in \{1, \dots, k\} : E_i \neq \emptyset\}| \in \{0, \dots, k\}$. Writing $b_j := b_{x_j}$, $b_j^{\used} := b_{x_j}^{\used}$, and $b_{0, j} := b_{0, x_j}$ ($j = 1, 2$), we have $b_1 + b_2 + c = \ell$. Since $d_{H_a}(x_1) = h + b_1 + c \ge \ell = b_1 + b_2 + c$ and $d_{H_a}(x_2) = h + b_2 + c \ge \ell = b_1 + b_2 + c$, we obtain $h \ge \max(b_1, b_2)$, and summing both inequalities and subtracting $b_1 + b_2 + c = \ell$ gives $2h + c \ge \ell$.
+
+We assign one $\{x_1, x_2\}$ connection to each color $i \in \{1, \dots, k\}$: for each of the $p_3$ colors with $E_i \neq \emptyset$, select one edge $e_i \in E_i$ (realized via both internal edges $w_{e_i} x_1, w_{e_i} x_2$ attached to $t_0 w_{e_i}$); for the remaining $k - p_3$ colors, select $k - p_3$ distinct edges from $H_0 \sqcup I_0^{(3)}$ (of size $h + c_0$). To verify $h + c_0 \ge k - p_3$:
+\begin{itemize}[nosep]
+  \item if $h \ge k - p_3$, trivial;
+  \item if $h = k - 1$ and $p_3 = 0$: if $c_0 \ge 1$ we are done, whereas $c_0 = 0$ (together with $p_3 = 0$, which forces $\Ctot = 0$) gives $c = 0$ and $2(k - 1) = 2h + c \ge \ell \ge 4k - 5$, impossible for $k \ge 3$;
+  \item if $h \le k - 2$: each of the $k - p_3$ colors with $E_i = \emptyset$ has $|I_i| \ge 1$, which must be a $2$-edge to $x_1$ or $x_2$; thus $k - p_3 \le b_1^{\used} + b_2^{\used} = b_1 + b_2 - b_0 \le 2h - b_0 \le h + c_0$ because $h \le k - 2 = u \le b_0 + c_0$.
+\end{itemize}
+Set $r_0 := (h + c_0) - (k - p_3) \ge 0$ (unused edges of $H_0 \sqcup I_0^{(3)}$, each leaving an unused incidence at \emph{both} $x_1$ and $x_2$) and $r_3 := (c - c_0) - p_3 \ge 0$ (remaining edges $e \in E_i \setminus \{e_i\}$ in $Q$, each attached via a single edge $w_e x_1$ or $w_e x_2$, leaving the other endpoint's incidence unused). We can split $r_3 = r_{3, 1} + r_{3, 2}$ ($r_{3, j} \in \mathbb{Z}_{\ge 0}$, where $r_{3, j}$ counts attachments to $x_{3 - j}$ that leave an unused edge at $x_j$) so that $b_{0, j} + r_0 + r_{3, j} \ge u$ for both $j = 1, 2$ iff $(u - r_0 - b_{0, 1})_+ + (u - r_0 - b_{0, 2})_+ \le r_3$:
+\begin{itemize}[nosep]
+  \item Single positive term (say at $x_1$): $r_0 + b_{0, 1} + r_3 = h + c + b_{0, 1} - k \ge \lceil \ell / 2 \rceil - k \ge k - 2 = u$ (since $2(h + c) \ge 2h + c \ge \ell \ge 4k - 5$ gives $\lceil \ell / 2 \rceil \ge 2k - 2$).
+  \item Both positive terms: $2 r_0 + b_0 + r_3 = (2h + c) + (b_0 + c_0) + p_3 - 2k \ge \ell + u - 2k \ge 2u$ (since $\ell \ge 4k - 5 \ge 3k - 2 = 2k + u$ for $k \ge 3$).
+\end{itemize}
+Gluing each color's $\{x_1, x_2\}$ connection (a $2$-edge in $H_0$ or $2$-edge path through a distinct $w_e$) and single-endpoint attachments for remaining $E_i$-edges to the $|I_i|$ vertex-disjoint tree components of $T_i \setminus \{t_a\}$ (each attaching via its unique bridge edge in $I_i$) produces $k$ pairwise edge-disjoint trees in $G_{U \cup \{a\}}$ spanning $(V(G_{U \cup \{a\}}) \cap S)$ and all unexpanded child ports, leaving $\ge u$ unused edges at both $x_1$ and $x_2$.
+\end{proof}
+
+\begin{remark}[Sharpness of $u = k - 2$ and $\ell \ge 4k - 5$]\label{rem:m3-sharp}
+Both $u = k - 2$ and $\ell \ge 4k - 5$ are sharp for Lemma~\ref{lem:m3}:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item If the unused-edge invariant were weakened to $u' = k - 3$, configurations at $m_a = 3$ with $h = b_1 = b_2 = k - 2$, $b_0 = k - 3$, $c_0 = 0$, $p_3 = 1$, and $c = \ell - 2k + 4$ arbitrarily large fail $h + c_0 \ge k - p_3$ (leaving $k - 1$ colors needing connections from only $h = k - 2$ internal edges).
+  \item At $u = k - 2$ and $\ell = 4k - 6$, the configuration with $c = 0$, $h = b_1 = b_2 = 2k - 3$, $b_{0, 1} = 0$, and $b_{0, 2} = k - 2$ satisfies $d_{H_a}(t_0) = d_{H_a}(x_1) = d_{H_a}(x_2) = 4k - 6$ and $b_1^{\used} + b_2^{\used} = 3k - 4 \ge k$, yet every tree must use at least one of the $h = 2k - 3$ parallel $\{x_1, x_2\}$ edges, leaving at most $(2k - 3) - k = k - 3 < u$ unused edges at $x_1$.
+\end{enumerate}
+\end{remark}
+
+\subsection{Cut Bounds, Full Rank of \texorpdfstring{$M^*$}{M*}, and General Gluing for \texorpdfstring{$m_a \ge 4$}{m\_a >= 4}}
+
+Now assume $m_a \ge 4$ ($n' = |S'| \ge 3$), and define the set of tight vertices requiring an unused-edge guarantee:
+\[
+  \Vtight \;:=\; \big\{v \in S' : d_{H_a}(v) = \ell \text{ and } b_{0, v} < u\big\}.
+\]
+Every $v \in S' \setminus \Vtight$ either has $d_{H_a}(v) > \ell$ (hence is not a child port vertex, by Lemma~\ref{lem:cut-tree}(2)(c)) or already has $b_{0, v} \ge u$ unused $2$-edges $\{t_0, v\} \in I_0$, which remain unused in $G_{U \cup \{a\}}$ after expanding $a$.
+
+For every $v \in \Vtight$, since $2 \le |\{t_0, v\}| = 2 \le m_a - 2$, tight-cut-freeness (Lemma~\ref{lem:cut-tree}(2)(c)) gives $d_{H_a}(\{t_0, v\}) \ge \ell + 1$, whence $d_{H_a}(t_0) + d_{H_a}(v) - d_{H_a}(\{t_0, v\}) = 2 b_v + c_v + c_{0, v} \le \ell - 1$. In particular,
+\begin{equation*}\label{eq:TC}
+  2 b_v^{\used} + c_v \;\le\; 2 b_v + c_v + c_{0, v} \;\le\; \ell - 1 \qquad (\forall v \in \Vtight).
+  \tag{TC}
+\end{equation*}
+Because $\{2\text{-edges } \{t_0, v\} \text{ in } I_1 \sqcup \dots \sqcup I_k\}_{v \in S'}$, $Q$, and $I_0$ partition $\delta_{H_a}(t_0)$ (of size $\ell$),
+\begin{equation*}\label{eq:star0}
+  \sum_{v \in S'} b_v^{\used} + \Ctot \;=\; \ell - |I_0| \;\le\; \ell - u \;=\; \ell - k + 2.
+  \tag{$\star_0$}
+\end{equation*}
+
+\begin{lemma}[Cut Identity and Isolated-Vertex Cut Inequality]\label{lem:cut-id}
+For every $q$-partition $\calP = (Q_1, \dots, Q_q)$ of $S'$ ($q \ge 2$):
+\begin{enumerate}[label=\textup{(\arabic*)}]
+  \item \emph{Global cut identity:}
+  \begin{equation*}\label{eq:star}
+    \begin{aligned}
+      \sum_{j=1}^q d_{H_0^+}(Q_j) &\;=\; \sum_{j=1}^q d_{H_a}(Q_j) - \ell + e_{I_0^{(3)}}(\calP) - \sum_{i=1}^k e_{E_i}(\calP) \\
+      &\;\ge\;
+      \begin{cases}
+        \ell + 1 - \sum_{i=1}^k e_{E_i}(\calP) & (q = 2), \\[4pt]
+        (q - 1)\ell - \sum_{i=1}^k e_{E_i}(\calP) & (q \ge 3).
+      \end{cases}
+    \end{aligned}
+    \tag{$\star$}
+  \end{equation*}
+  \item \emph{Isolated-$v_1$ cut inequality:} For any $v_1 \in Q_1$, setting $Q' := Q \setminus Q_{v_1}$, $E_i' := E_i \setminus Q_{v_1}$, and $\Cptot := |Q'| = \Ctot - c_{v_1}$,
+  \begin{equation*}\label{eq:starstar}
+    \begin{aligned}
+      \sum_{j=2}^q d_{H_0^+}(Q_j) &\;\ge\; \sum_{j=2}^q d_{H_a}(Q_j) - (\ell - b_{v_1}) - \sum_{i=1}^k e_{E_i'}(\calP) \\
+      &\;\ge\; (q - 2)\ell + b_{v_1} - \sum_{i=1}^k e_{E_i'}(\calP).
+    \end{aligned}
+    \tag{$\star\star$}
+  \end{equation*}
+  Moreover, at $q = 2$, $e_{H_0^+}(\calP) = d_{H_0^+}(Q_2) \ge d_{H_a}(Q_2) - (\ell - b_{v_1}) \ge b_{v_1}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(1)} Check each edge ID $e$ of $H_a$ in $\sum_{j=1}^q d_{H_0^+}(Q_j) - \big(\sum_{j=1}^q d_{H_a}(Q_j) - d_{H_a}(t_0)\big)$ (with $d_{H_a}(t_0) = \ell$): internal edges $e \in H_0$ contribute identically to both sums; every $2$-edge $\{t_0, x\}$ contributes $0 - (1 - 1) = 0$; every $3$-edge $\{t_0, x, y\} \in I_0$ contributes $0 - (1 - 1) = 0$ if $x, y$ lie in a common $Q_j$ and $2 - (2 - 1) = +1$ if $x, y$ lie in distinct parts (total $+e_{I_0^{(3)}}(\calP)$); and every $3$-edge $\{t_0, x, y\} \in E_i$ contributes $0 - (1 - 1) = 0$ if $x, y$ lie in a common $Q_j$ and $0 - (2 - 1) = -1$ if $x, y$ lie in distinct parts (total $-\sum_{i=1}^k e_{E_i}(\calP)$). For the lower bound: every $Q_j$ has $d_{H_a}(Q_j) \ge \ell$, and when $q = 2$, since $n' \ge 3$, at least one of $Q_1, Q_2$ satisfies $2 \le |Q_j| \le m_a - 2$, so tight-cut-freeness gives $d_{H_a}(Q_1) + d_{H_a}(Q_2) \ge 2\ell + 1$.
+
+\emph{(2)} Compare $\sum_{j=2}^q d_{H_0^+}(Q_j)$ with $\sum_{j=2}^q d_{H_a}(Q_j) - (\ell - b_{v_1})$ edge by edge, setting
+\[
+  \Delta_e \;:=\; \sum_{j=2}^q \ind{e \in \delta_{H_0^+}(Q_j)} - \sum_{j=2}^q \ind{e \in \delta_{H_a}(Q_j)} + \ind{e \in \delta_{H_a}(t_0) \setminus \{2\text{-edges } \{t_0, v_1\}\}}.
+\]
+Then $\Delta_e = 0$ for $e \in H_0$ and for $2$-edges $\{t_0, v_1\}$ (as $v_1 \in Q_1$); for $2$-edges $\{t_0, x\}$ ($x \neq v_1$), $\Delta_e = +1$ if $x \in Q_1$ and $0$ if $x \in Q_j$ ($j \ge 2$); for $3$-edges $\{t_0, x, y\} \in I_0$, checking all placements of $x, y$ across $Q_1$ and $Q_2, \dots, Q_q$ gives $\Delta_e \in \{0, +1\} \ge 0$; and for $3$-edges $\{t_0, x, y\} \in E_i$, $\Delta_e = +1$ if $x, y \in Q_1$, $\Delta_e = 0$ if at most one endpoint lies outside $Q_1$ or both lie in a common $Q_j$ ($j \ge 2$), and $\Delta_e = -1$ only when $x \in Q_{j_1}, y \in Q_{j_2}$ with $2 \le j_1 < j_2$. Every such edge avoids $v_1 \in Q_1$ and crosses $\calP$, hence belongs to $E_i'(\calP)$. At $q = 2$, no pair $2 \le j_1 < j_2$ exists, so $\Delta_e \ge 0$ for all $e$, giving $d_{H_0^+}(Q_2) \ge d_{H_a}(Q_2) - (\ell - b_{v_1}) \ge b_{v_1}$.
+\end{proof}
+
+\begin{lemma}[Full Rank of the Standard Lorea Matroid Union $M^*$ for All $\ell \ge 4k$]\label{lem:full-rank}
+Let $E^* := H_0^+ \sqcup Q$, let $M_i^*$ ($i = 1, \dots, k$) be Lorea's hypergraphic matroid on $E^*$ whose restriction to $H_0^+ \sqcup E_i$ is $\calM(S', H_0^+ \sqcup E_i)$ and in which $Q \setminus E_i$ are loops, and let $M^* := M_1^* \vee \dots \vee M_k^*$. For all $\ell \ge 4k$, $r(M^*) = k(n' - 1)$.
+\end{lemma}
+
+\begin{proof}
+By Edmonds' Matroid Union Theorem and Lorea's rank formula (Section~\ref{sec:classical}), $r(M^*) = \min_{\calP_1, \dots, \calP_k} \big(\sum_{i=1}^k (n' - |\calP_i|) + e_{H_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP_i)\big)$, where $\calP = (Q_1, \dots, Q_q) := \bigwedge_{i=1}^k \calP_i$. At $q = 1$, every $|\calP_i| = 1$ and the expression equals $k(n' - 1)$. Assume $q \ge 2$ and set $J := \{i \in \{1, \dots, k\} : |\calP_i| < q\}$. We show $e_{H_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP_i) \ge \sum_{i=1}^k (|\calP_i| - 1)$, noting $\sum_{i=1}^k e_{E_i}(\calP_i) \ge \sum_{i \notin J} e_{E_i}(\calP)$ and $\sum_{i=1}^k (|\calP_i| - 1) \le k(q - 1) - |J|$:
+\begin{itemize}[nosep]
+  \item \emph{$J = \emptyset$:} By~\eqref{eq:star}, at $q = 2$ we have $2(e_{H_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP)) \ge 2 e_{H_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP) \ge \ell + 1 > 2k$, and at $q \ge 3$ we have $3(e_{H_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP)) \ge (q - 1)\ell > 3k(q - 1)$, giving $e_{H_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP) \ge k(q - 1)$.
+  \item \emph{$|J| \ge 1$:} Each tree $T_i$ satisfies $u_i = |E_i| + b^{(i)} \ge \max(1, e_{E_i}(\calP))$ with $\sum_{i=1}^k u_i = \ell - |I_0| \le \ell - k + 2$. Partition $\{1, \dots, k\} \setminus J = J_0 \sqcup J_1$, where $J_0 := \{i \notin J : e_{E_i}(\calP) = 0\}$ and $J_1 := \{i \notin J : e_{E_i}(\calP) \ge 1\}$ ($|J_0| + |J_1| = k - |J|$). Then
+  \[
+    \sum_{i=1}^k e_{E_i}(\calP) \;=\; \sum_{i \in J} e_{E_i}(\calP) + \sum_{i \in J_1} e_{E_i}(\calP) \;\le\; \sum_{i=1}^k u_i - \sum_{i \in J_0} u_i \;\le\; \ell - k + 2 - |J_0|.
+  \]
+  At $q = 2$, \eqref{eq:star} gives $2 e_{H_0^+}(\calP) \ge (\ell + 1) - (\ell - k + 2 - |J_0|) = k - 1 + |J_0|$, so adding $2\sum_{i \notin J} e_{E_i}(\calP) \ge 2|J_1|$ yields $2(e_{H_0^+}(\calP) + \sum_{i \notin J} e_{E_i}(\calP)) \ge k - 1 + |J_0| + 2|J_1| \ge 2k - |J| - 1 \ge 2(k - |J|)$ (as $|J| \ge 1$). At $q \ge 3$, \eqref{eq:star} gives $3 e_{H_0^+}(\calP) \ge (q - 2)\ell + k - 2 + |J_0|$, and adding $3\sum_{i \notin J} e_{E_i}(\calP) \ge 3|J_1|$ yields
+  \[
+    3\left(e_{H_0^+}(\calP) + \sum_{i \notin J} e_{E_i}(\calP)\right) \;\ge\; (q - 2)\ell + 2k - |J| - 2 \;\ge\; 3\big(k(q - 1) - |J|\big),
+  \]
+  since the difference is $(q - 3)(\ell - 3k) + (\ell - 4k) + 2|J| - 2 \ge 0$ for all $\ell \ge 4k$, $q \ge 3$, and $|J| \ge 1$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[LP Targets, Rounding, Balanced Orientation, and Tree Gluing]\label{lem:gluing}
+For each $v \in \Vtight$, set $\eta_v := \frac{1}{2}\ind{c_v \ge 1}$ and define the LP target
+\[
+  \BLP_v \;:=\; \ell - k - \eta_v - b_v^{\used} - \frac{c_v}{2} \;=\; \ell - u - 2 - \eta_v - b_v^{\used} - \frac{c_v}{2}
+\]
+(so $\BLP_v \in \mathbb{Z}$ if $Q_v = \emptyset$ and $\BLP_v \in \frac{1}{2}\mathbb{Z}$ if $Q_v \neq \emptyset$). Given any decomposition of a subset $F^* \subseteq \widetilde{H}_0^+ \sqcup Q$ into pairwise disjoint sets $F_1^*, \dots, F_k^*$ ($F_i^* \subseteq \widetilde{H}_0^+ \sqcup E_i$) trimmed to spanning trees $T_1', \dots, T_k'$ of $S'$ together with a balanced orientation of $Q \setminus F^*$ (out-degree at most $\lceil d_{Q \setminus F^*}(v) / 2 \rceil$ at each $v \in S'$), let $\used(v)$ denote the resulting number of edges of $\delta_{G_{U \cup \{a\}}}(v)$ used by the lifted trees $T_1 \cup \dots \cup T_k$ (obtained by subdividing trimmed edges, adding a pendant edge at the tail of each remaining oriented edge and reattaching the exterior components as in steps~(i)--(iii) of the proof). Suppose:
+\begin{itemize}[nosep]
+  \item $\widetilde{H}_0^+$ is obtained from $H_0^+$ by replacing a (possibly empty) subset $D \subseteq \{e \in H_0^{(3)} : v_1 \in \iota(e)\}$ (for a fixed $v_1 \in S'$) of $3$-edges $\{v_1, x, y\}$ by trimmed $2$-edges $\{x, y\}$;
+  \item $M_{\mathrm{cur}}$ is a single matroid on $E^* = \widetilde{H}_0^+ \sqcup Q$ with $r(M_{\mathrm{cur}}) = k(n' - 1)$ and $\Wtight \subseteq \Vtight$ is a subset such that every base $F^* \in \mathcal{B}(M_{\mathrm{cur}})$ admits a partition into pairwise disjoint sets $F_1^*, \dots, F_k^*$ ($F_i^* \subseteq \widetilde{H}_0^+ \sqcup E_i$) and trimmings to spanning trees $T_1', \dots, T_k'$ of $S'$ (respecting the trimmed $2$-edges of $D$) under which every $v \in \Vtight \setminus \Wtight$ automatically satisfies $\used(v) \le \ell - u$ for every balanced orientation of $Q \setminus F^*$.
+\end{itemize}
+If there exists $y \in \Pbase(M_{\mathrm{cur}})$ with $L_v(y) \le \BLP_v$ for all $v \in \Wtight$, then $T_1, \dots, T_k$ lift into $G_{U \cup \{a\}}$ preserving \textup{(Spanning)} and $(\mathcal{I}_u)$.
+\end{lemma}
+
+\begin{proof}
+Apply Lemma~\ref{lem:kls} to $(M_{\mathrm{cur}}, y, \Wtight, \{\BLP_v\})$ to obtain an integral base $F^* \in \mathcal{B}(M_{\mathrm{cur}})$ satisfying
+\[
+  L_v(F^*) \;\le\; \BLP_v + 2 + \eta_v \;=\; \ell - u - b_v^{\used} - \frac{c_v}{2} \qquad (\forall v \in \Wtight).
+\]
+By hypothesis, $F^*$ partitions into $F_1^* \sqcup \dots \sqcup F_k^*$ ($F_i^* \subseteq \widetilde{H}_0^+ \sqcup E_i$) with chosen trimmings to spanning trees $T_1', \dots, T_k'$ of $S'$ (respecting the trimmed $2$-edges $\{x, y\} \in D$, which avoid $v_1$) satisfying $\used(v) \le \ell - u$ for every $v \in \Vtight \setminus \Wtight$ under any balanced orientation of $Q \setminus F^*$.
+
+Let $\Uext := Q \setminus F^*$. On the finite loopless multigraph $(S', \Uext)$, add an auxiliary vertex $v_{\mathrm{aux}}$ joined by one edge to each vertex of odd degree in $(S', \Uext)$ (making all degrees even by handshaking), orient an Eulerian tour in each connected component, and delete $v_{\mathrm{aux}}$. In the resulting orientation of $\Uext$, every vertex $v \in S'$ has out-degree at most $\lceil d_{\Uext}(v) / 2 \rceil$.
+
+Lift each tree $T_i$ into $G_a$ as follows:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item Realize $T_i'$ inside $G_a[S' \cup W_a]$: keep each $2$-edge of $F_i^* \cap H_0^{(2)}$ directly; realize each trimmed $3$-edge $\{x, y, z\} \in F_i^* \cap (H_0^{(3)} \setminus D)$ trimmed to $\{x, y\}$ via $x - w_e - y$; realize each dropped $2$-edge $\{x, y\} \in F_i^* \cap D$ via $x - w_e - y$ (leaving $w_e v_1$ unused); realize each $2$-edge $\{x, y\} \in F_i^* \cap I_0^{(3)}$ via $x - w_e - y$; and realize each $2$-edge $\{x, y\} \in F_i^* \cap E_i$ via both $w_e x$ and $w_e y$. This subdivides $T_i'$ with pairwise distinct fresh degree-$2$ vertices $w_e \in W_a$, forming a tree $\widehat{T}_i'$ in $G_a[S' \cup W_a]$ spanning $S'$.
+  \item For each oriented edge $(x \to y) \in E_i \setminus F_i^* \subseteq \Uext$, add the single pendant edge $x w_e$ to $\widehat{T}_i'$ (with fresh vertex $w_e \notin V(\widehat{T}_i')$, leaving $w_e y$ unused). Adding pendant leaves at distinct fresh vertices preserves connectedness and acyclicity, yielding a tree $\widetilde{T}_i' \subseteq G_a[S' \cup W_a]$.
+  \item Reattach the $|I_i|$ vertex-disjoint tree components of $T_i \setminus \{t_a\}$ (which lie in $V(G_U) \setminus \{t_a\}$, disjoint from $V(G_a) \setminus \{t_0\}$) via their $|I_i|$ unique bridge edges $e \in I_i$: each $2$-edge $\{t_0, x\} \in I_i$ attaches its component to $x \in S' \subseteq V(\widetilde{T}_i')$, and each $3$-edge $\{t_0, x, y\} \in E_i$ attaches its component via $t_0 w_e$ to $w_e \in V(\widetilde{T}_i')$.
+\end{enumerate}
+Since attaching vertex-disjoint trees by single bridge edges preserves connectedness and acyclicity, the resulting subgraphs $T_1, \dots, T_k$ are pairwise edge-disjoint trees in $G_{U \cup \{a\}}$ spanning $(V(G_{U \cup \{a\}}) \cap S)$ and all unexpanded child ports (every $T_i$ is incident to every child port since $|S'| \ge 3$).
+
+Finally, check $(\mathcal{I}_u)$ at every tight vertex $v \in S'$ with $d_{H_a}(v) = \ell$. If $v \notin \Vtight$, then $b_{0, v} \ge u$ edges of $I_0$ at $v$ remain unused. If $v \in \Vtight \setminus \Wtight$, $\used(v) \le \ell - u$ holds by hypothesis. If $v \in \Wtight$, let $f_v := |F^* \cap \delta_{\widetilde{H}_0^+}(v)|$ and $u_v := |F^* \cap Q_v|$. Each edge of $F^* \cap \delta_{\widetilde{H}_0^+}(v)$ uses at most $1$ edge at $v$, each edge of $F^* \cap Q_v$ uses $1$ edge $w_e v$, and each edge of $Q_v \setminus F^*$ uses $w_e v$ iff it is oriented out of $v$ in $\Uext$ (at most $\lceil (c_v - u_v)/2 \rceil$ edges), so
+\[
+  \used(v) \;\le\; b_v^{\used} + f_v + u_v + \left\lceil \frac{c_v - u_v}{2} \right\rceil.
+\]
+From $L_v(F^*) = f_v + \frac{u_v}{2} \le \ell - u - b_v^{\used} - \frac{c_v}{2}$, we obtain $f_v + u_v + \frac{c_v - u_v}{2} \le \ell - u - b_v^{\used} \in \mathbb{Z}$. If $c_v - u_v$ is even, then $\lceil (c_v - u_v)/2 \rceil = \frac{c_v - u_v}{2}$ gives $\used(v) \le \ell - u$; if $c_v - u_v$ is odd, then $f_v + u_v + \frac{c_v - u_v}{2} \in \mathbb{Z} + \frac{1}{2}$ while the right-hand side is an integer, forcing $f_v + u_v + \frac{c_v - u_v}{2} \le \ell - u - b_v^{\used} - \frac{1}{2}$, and adding $\frac{1}{2}$ again yields $\used(v) \le \ell - u$. Thus every tight vertex in $S'$ retains at least $u$ unused edges, preserving $(\mathcal{I}_u)$.
+\end{proof}
+
+%======================================================================
+\section{Intermediate Bound: Proof of Theorem~\ref{thm:5k} (All Odd \texorpdfstring{$\ell \ge 5k$, $k \ge 3$}{l >= 5k, k >= 3})}\label{sec:claimB}
+%======================================================================
+
+In this section we prove Theorem~\ref{thm:5k}: for every integer $k \ge 3$ and every odd integer $\ell \ge 5k$ (in particular $\ell = \ell_B(k)$, and every $\ell = \ell^*(k) \ge 5k$), any finite multigraph $G$ with $\lambda_G(S) \ge \ell$ contains $k$ pairwise edge-disjoint $S$-Steiner trees.
+
+By Lemmas~\ref{lem:cut-tree}, \ref{lem:root-atom}, and~\ref{lem:m3}, it remains to execute the top-down inductive step for an $m_a \ge 4$ child atom $H_a$ ($n' = |S'| \ge 3$). The strategy is straightforward: under the standard fractional weights $(3k/\ell, 2k/\ell, k/\ell)$ on the Lorea matroid union $M^*$, the fractional polymatroid deficit is at most $\max(0, \frac{k}{\ell}\Ctot - 1)$. Whenever $\Ctot \le \ell/k$ (zero deficit) or every tight vertex satisfies $2b_v^{\used} + \Ctot \le \ell + 2$, the standard weights pass every vertex budget directly. Otherwise, by~\eqref{eq:star0}, at most one tight vertex $v_1$ violates $2b_{v_1}^{\used} + \Ctot \le \ell + 2$. We then pre-trim a carefully chosen number $d_{v_1}$ of internal $3$-edges incident to $v_1$ (committing never to use their incidence at $v_1$), verify that the modified matroid union $\widetilde{M}^*$ retains full rank, and check all resulting vertex margins uniformly for all odd $\ell \ge 5k$.
+
+\subsection{Step 5.1: Unique-Vertex Adaptive Drop-\texorpdfstring{$v_1$}{v\_1} Pre-Trimming}
+
+Test the \emph{Trigger Condition}: whether both $\Ctot > \frac{\ell}{k}$ and there exists $v_1 \in \Vtight$ satisfying
+\[
+  2 b_{v_1}^{\used} + \Ctot \;\ge\; \ell + 3.
+\]
+
+\begin{itemize}
+  \item \emph{Uniqueness and lower bound:} If such $v_1$ exists, it is unique: for every $v \in S' \setminus \{v_1\}$, \eqref{eq:star0} gives $b_{v_1}^{\used} + b_v^{\used} + \Ctot \le \ell - k + 2$, so multiplying by $2$ and subtracting $2 b_{v_1}^{\used} + \Ctot \ge \ell + 3$ yields
+  \begin{equation*}\label{eq:dagger}
+    2 b_v^{\used} + \Ctot \;\le\; 2(\ell - k + 2) - (\ell + 3) \;=\; \ell - 2k + 1 \;<\; \ell + 3.
+    \tag{$\dagger$}
+  \end{equation*}
+  Moreover, subtracting $b_{v_1}^{\used} + \Ctot \le \ell - k + 2$ from $2 b_{v_1}^{\used} + \Ctot \ge \ell + 3$ gives $b_{v_1}^{\used} \ge k + 1$, so $b_{v_1}^{\used} - k \ge 1$.
+
+  \item \emph{Pre-trimming action:}
+  \begin{itemize}[nosep]
+    \item If the trigger does not hold, set $d_{v_1} := 0$, $D := \emptyset$, $\widetilde{H}_0^{(3)} := H_0^{(3)}$, $\widetilde{H}_0^{(2)} := H_0^{(2)}$, and $\Wtight := \Vtight$.
+    \item If the trigger holds at the unique vertex $v_1$, set
+    \[
+      d_{v_1} \;:=\; \min\!\big(u - b_{0, v_1},\;\; a_{v_1},\;\; b_{v_1}^{\used} - k\big) \;\ge\; 0.
+    \]
+    Choose any $d_{v_1}$ edge IDs $D \subseteq \{e \in H_0^{(3)} : v_1 \in \iota(e)\}$, remove them from $H_0^{(3)}$ to form $\widetilde{H}_0^{(3)} := H_0^{(3)} \setminus D$, and place their trimmed $2$-edges $\{x, y\} = \iota(e) \setminus \{v_1\}$ into $\widetilde{H}_0^{(2)} := H_0^{(2)} \sqcup D$ (committing never to use $w_e v_1$ for $e \in D$). Set $\Wtight := \Vtight \setminus \{v_1\}$ if $b_{0, v_1} + d_{v_1} = u$ (since $v_1$ already has $u$ guaranteed unused edges at $v_1$ from $I_0$ and $\{w_e v_1 : e \in D\}$), and $\Wtight := \Vtight$ otherwise.
+  \end{itemize}
+\end{itemize}
+
+Set $\widetilde{H}_0^+ := \widetilde{H}_0^{(3)} \sqcup \widetilde{H}_0^{(2)} \sqcup I_0^{(3)}$ and $E^* := \widetilde{H}_0^+ \sqcup Q$. For each $i \in \{1, \dots, k\}$, let $\widetilde{M}_i^*$ be Lorea's matroid on $\widetilde{H}_0^+ \sqcup E_i$ (loops on $Q \setminus E_i$), and set $\widetilde{M}^* := \widetilde{M}_1^* \vee \dots \vee \widetilde{M}_k^*$.
+
+\subsection{Step 5.2: Crossing Inequality, Full Rank, and Fractional Deficit}
+
+For any $q$-partition $\calP = (Q_1, \dots, Q_q)$ of $S'$ ($q \ge 2$), let $c(e, \calP) := d_{\calP}(e)\cdot \ind{d_{\calP}(e) \ge 2}$. From~\eqref{eq:star} (Lemma~\ref{lem:cut-id}(1)),
+\[
+  \sum_{e \in H_0^{(3)}} c(e, \calP) + 2 e_{H_0^{(2)} \sqcup I_0^{(3)}}(\calP) + e_Q(\calP) \;\ge\;
+  \begin{cases}
+    \ell + 1 & (q = 2), \\
+    (q - 1)\ell & (q \ge 3).
+  \end{cases}
+\]
+For each dropped edge $e = \{v_1, x, y\} \in D$ replaced by $e' = \{x, y\}$, checking all placements of $(v_1, x, y)$ across $\calP$ shows $c(e, \calP) - c(e', \calP) \in \{0, 1, 2\} \le 2$ (specifically: $0$ if $x, y$ lie in $v_1$'s part or one lies in $v_1$'s part and the other outside; $1$ if $v_1, x, y$ lie in three distinct parts; $2$ if $x, y$ lie in a common part distinct from $v_1$'s part). Bounding $c(e, \calP) \le 2$ ($q = 2$) and $\le 3$ ($q \ge 3$) on $\widetilde{H}_0^{(3)}$ yields
+\begin{equation*}\label{eq:ddagger}
+\begin{aligned}
+  2 e_{\widetilde{H}_0^{(3)}}(\calP) + 2 e_{\widetilde{H}_0^{(2)} \sqcup I_0^{(3)}}(\calP) + e_Q(\calP) &\;\ge\; \ell + 1 - 2 d_{v_1} && (q = 2), \\
+  3 e_{\widetilde{H}_0^{(3)}}(\calP) + 2 e_{\widetilde{H}_0^{(2)} \sqcup I_0^{(3)}}(\calP) + e_Q(\calP) &\;\ge\; (q - 1)\ell - 2 d_{v_1} && (q \ge 3).
+\end{aligned}
+\tag{$\ddagger$}
+\end{equation*}
+
+Define the fractional vector $\widetilde{z} \in [0, 1]^{E^*}$ (with $\frac{3k}{\ell} \le \frac{3}{5} < 1$) by
+\[
+  \widetilde{z}_e \;:=\; \begin{cases}
+    \dfrac{3k}{\ell} & e \in \widetilde{H}_0^{(3)}, \\[5pt]
+    \dfrac{2k}{\ell} & e \in \widetilde{H}_0^{(2)} \sqcup I_0^{(3)}, \\[5pt]
+    \dfrac{k}{\ell} & e \in Q.
+  \end{cases}
+\]
+For any $k$-tuple of partitions $(\calP_1, \dots, \calP_k)$ of $S'$ with common refinement $\calP = (Q_1, \dots, Q_q) := \bigwedge_{i=1}^k \calP_i$ ($q \ge 2$), let $J := \{i \in \{1, \dots, k\} : |\calP_i| < q\}$. Then $\calP_i = \calP$ for all $i \notin J$, $\sum_{i=1}^k (|\calP_i| - 1) \le k(q - 1) - |J|$, and $e_Q(\calP) \le \sum_{i=1}^k e_{E_i}(\calP_i) + \sum_{i \in J} |E_i|$.
+
+\begin{enumerate}[label=\arabic*.]
+  \item \emph{Full rank ($r(\widetilde{M}^*) = k(n' - 1)$):} If $d_{v_1} = 0$, then $\widetilde{M}^* = M^*$ and $r(M^*) = k(n' - 1)$ holds by Lemma~\ref{lem:full-rank}. Assume $d_{v_1} \ge 1$ (so $v_1$ triggered). Using $d_{v_1} \le b_{v_1}^{\used} - k$, $d_{v_1} \le u - b_{0, v_1} \le k - 2$, and~\eqref{eq:star0}, we have
+  \[
+    2 d_{v_1} + \Ctot \;\le\; (b_{v_1}^{\used} - k) + (k - 2) + (\ell - k + 2 - b_{v_1}^{\used}) \;=\; \ell - k.
+  \]
+  We verify $e_{\widetilde{H}_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP_i) \ge \sum_{i=1}^k (|\calP_i| - 1)$ for all $q \ge 2$:
+  \begin{itemize}[nosep]
+    \item \emph{$q = 2$, $J = \emptyset$:} By~\eqref{eq:ddagger}, $2(e_{\widetilde{H}_0^+}(\calP) + e_Q(\calP)) \ge \ell + 1 - 2 d_{v_1} \ge 5k + 1 - 2(k - 2) = 3k + 5 > 2k$.
+    \item \emph{$q = 2$, $|J| \ge 1$:} Assume without loss of generality that $v_1 \in Q_1$. By Lemma~\ref{lem:cut-id}(2), $e_{H_0^+}(\calP) \ge b_{v_1} \ge b_{v_1}^{\used}$. Since each drop in $D$ removes at most $1$ edge crossing $(Q_1, Q_2)$, we get $e_{\widetilde{H}_0^+}(\calP) \ge b_{v_1}^{\used} - d_{v_1} \ge k > k - |J|$.
+    \item \emph{$q \ge 3$, $J = \emptyset$:} By~\eqref{eq:ddagger}, $3(e_{\widetilde{H}_0^+}(\calP) + e_Q(\calP)) \ge (q - 1)\ell - 2(k - 2) \ge 3k(q - 1) + 2k(q - 2) + 4 > 3k(q - 1)$.
+    \item \emph{$q \ge 3$, $|J| \ge 1$:} By~\eqref{eq:ddagger} and $2 d_{v_1} + \sum_{i \in J} |E_i| \le 2 d_{v_1} + \Ctot \le \ell - k$,
+    \begin{align*}
+      3\left(e_{\widetilde{H}_0^+}(\calP) + \sum_{i=1}^k e_{E_i}(\calP_i)\right)
+      &\;\ge\; (q - 1)\ell - (\ell - k) \;=\; (q - 2)\ell + k \\
+      &\;\ge\; 3k(q - 1) + 2k(q - 3) \;>\; 3\big(k(q - 1) - |J|\big).
+    \end{align*}
+  \end{itemize}
+  Thus $r(\widetilde{M}^*) = k(n' - 1)$ unconditionally.
+
+  \item \emph{Upper bound on $\defm_{\widetilde{M}^*}(\widetilde{z})$:} Set $\defm_{\widetilde{M}^*}(\widetilde{z}) := k(n' - 1) - \max\{y(E^*) : y \in \Pind(\widetilde{M}^*),\; y \le \widetilde{z}\}$. By~\eqref{eq:EU} and Lorea's rank formula,
+  \[
+    \defm_{\widetilde{M}^*}(\widetilde{z}) \;=\; \max_{\calP_1, \dots, \calP_k} \left(\sum_{i=1}^k (|\calP_i| - 1) - \widetilde{z}\big(\widetilde{H}_0^+(\calP)\big) - \sum_{i=1}^k \widetilde{z}\big(E_i(\calP_i)\big)\right).
+  \]
+  Multiplying~\eqref{eq:ddagger} by $\frac{k}{\ell}$ (noting $\frac{3k}{\ell} \ge \frac{2k}{\ell}$ on $\widetilde{H}_0^{(3)}$ at $q = 2$) yields $\widetilde{z}(\widetilde{H}_0^+(\calP)) + \widetilde{z}(Q(\calP)) \ge k(q - 1) - \frac{2k}{\ell} d_{v_1}$ for all $q \ge 2$. Therefore:
+  \begin{itemize}[nosep]
+    \item if $J = \emptyset$: the deficit is at most $\frac{2k}{\ell} d_{v_1}$;
+    \item if $|J| \ge 1$: the deficit is at most $\frac{2k}{\ell} d_{v_1} + \frac{k}{\ell}\sum_{i \in J} |E_i| - |J| \le \frac{k}{\ell}(2 d_{v_1} + \Ctot) - 1$.
+  \end{itemize}
+  Hence
+  \[
+    \defm_{\widetilde{M}^*}(\widetilde{z}) \;\le\; \max\!\left(0,\;\; \frac{2k}{\ell} d_{v_1},\;\; \frac{k}{\ell}(2 d_{v_1} + \Ctot) - 1\right).
+  \]
+  In particular, whenever $\Ctot > \frac{\ell}{k}$ (including whenever $v_1$ triggers), $\frac{k}{\ell}(2 d_{v_1} + \Ctot) - 1 > \frac{2k}{\ell} d_{v_1} \ge 0$, so $\defm_{\widetilde{M}^*}(\widetilde{z}) \le \frac{k}{\ell}(2 d_{v_1} + \Ctot) - 1$.
+\end{enumerate}
+
+\subsection{Step 5.3: Verification of \texorpdfstring{$L_v(y) \le \BLP_v$}{L\_v(y) <= B\_v\^{}LP} for Every \texorpdfstring{$v \in \Wtight$}{v in W\_tight}}
+
+Extend a maximum-size $y_1 \in \Pind(\widetilde{M}^*)$ with $y_1 \le \widetilde{z}$ to a base $y = y_1 + y_2 \in \Pbase(\widetilde{M}^*)$ with $y_2 \ge 0$ and $y_2(E^*) = \defm_{\widetilde{M}^*}(\widetilde{z})$. Since $w(e, v) \le 1$, we have $L_v(y) \le L_v(\widetilde{z}) + \defm_{\widetilde{M}^*}(\widetilde{z})$ for all $v \in \Wtight$. Writing $d_v := d_{v_1}\ind{v = v_1}$, we have $|\delta_{\widetilde{H}_0^+}(v)| = \ell - b_v^{\used} - b_{0, v} - c_v - d_v \le \ell - b_v^{\used} - c_v - d_v$ (so $b_{0, v} \ge 0$ only helps), whence
+\[
+  L_v(\widetilde{z}) \;\le\; 3k - \frac{3k}{\ell} b_v^{\used} - \frac{5k}{2\ell} c_v - \frac{3k}{\ell} d_v,
+\]
+and when $v$ has no incident edges in $\widetilde{H}_0^{(3)}$ (every remaining incident edge in $\widetilde{H}_0^+$ has weight $\frac{2k}{\ell}$),
+\[
+  L_v(\widetilde{z}) \;\le\; 2k - \frac{2k}{\ell} b_v^{\used} - \frac{3k}{2\ell} c_v - \frac{2k}{\ell} d_v.
+\]
+For \emph{every} odd $\ell \ge 5k$, since $1 - \frac{5k}{\ell} \ge 0$ and $2 b_v^{\used} + c_v \le \ell - 1$ by~\eqref{eq:TC}, we have
+\begin{equation*}\label{eq:diamond}
+  \begin{aligned}
+    (\ell - 5k) - \frac{1}{2}\left(1 - \frac{5k}{\ell}\right)(2 b_v^{\used} + c_v)
+    &\;\ge\; (\ell - 5k) - \frac{1}{2}\left(1 - \frac{5k}{\ell}\right)(\ell - 1) \\
+    &\;=\; \frac{\ell - 5k}{2} + \frac{1}{2}\left(1 - \frac{5k}{\ell}\right) \;\ge\; 0.
+  \end{aligned}
+  \tag{$\diamond$}
+\end{equation*}
+
+We verify $\BLP_v - L_v(\widetilde{z}) - \defm_{\widetilde{M}^*}(\widetilde{z}) > 0$ in every case (recalling $\BLP_v = \ell - k - \eta_v - b_v^{\used} - \frac{c_v}{2}$ and $\ell \ge 5k$):
+
+\begin{itemize}
+  \item \textbf{Subcase I.0a (No trigger and $\Ctot \le \frac{\ell}{k}$, so $d_{v_1} = 0$ and $\defm_{\widetilde{M}^*}(\widetilde{z}) = 0$):}
+  \[
+    \BLP_v - L_v(\widetilde{z}) \;\ge\; \ell - 4k - \eta_v - \left(1 - \frac{3k}{\ell}\right) b_v^{\used} - \left(\frac{1}{2} - \frac{5k}{2\ell}\right) c_v.
+  \]
+  \begin{itemize}[nosep]
+    \item If $c_v = 0$ ($\eta_v = 0$): $b_v^{\used} \le \frac{\ell - 1}{2}$ gives $\BLP_v - L_v(\widetilde{z}) \ge \frac{\ell - 5k + 1}{2} - \frac{3k}{2\ell} \ge \frac{1}{2} - \frac{3}{10} = \frac{1}{5} > 0$.
+    \item If $c_v = 1$ ($\eta_v = \frac{1}{2}$): because $\ell$ is \emph{odd}, $\ell - 1$ is even while $2 b_v^{\used} + 1 \le \ell - 1$ is odd, forcing $b_v^{\used} \le \frac{\ell - 3}{2}$; substituting gives $\BLP_v - L_v(\widetilde{z}) \ge \frac{\ell - 5k + 1}{2} - \frac{2k}{\ell} \ge \frac{1}{2} - \frac{2}{5} = \frac{1}{10} > 0$.
+    \item If $c_v \ge 2$ ($\eta_v = \frac{1}{2}$): $b_v^{\used} \le \frac{\ell - 1 - c_v}{2}$ gives $\BLP_v - L_v(\widetilde{z}) \ge \frac{\ell - 5k}{2} - \frac{3k}{2\ell} + \frac{k}{\ell} c_v \ge \frac{\ell - 5k}{2} + \frac{k}{2\ell} > 0$.
+  \end{itemize}
+
+  \item \textbf{Subcase I.0b (No trigger and $\Ctot > \frac{\ell}{k}$, so $d_{v_1} = 0$ and $2 b_v^{\used} + \Ctot \le \ell + 2$ for all $v \in \Vtight$):}
+  Writing $\Ctot = (2 b_v^{\used} + \Ctot) - 2 b_v^{\used}$ and applying~\eqref{eq:diamond},
+  \begin{align*}
+    \BLP_v - L_v(\widetilde{z}) - \left(\frac{k}{\ell} \Ctot - 1\right)
+    &\;\ge\; \ell - 4k + 1 - \eta_v - \frac{k}{\ell}(2 b_v^{\used} + \Ctot) \\
+    &\qquad - \frac{1}{2}\left(1 - \frac{5k}{\ell}\right)(2 b_v^{\used} + c_v) \\
+    &\;\ge\; (\ell - 5k) + 1 - \eta_v - \frac{2k}{\ell} - \frac{1}{2}\left(1 - \frac{5k}{\ell}\right)(2 b_v^{\used} + c_v) \\
+    &\;\ge\; 1 - \frac{1}{2} - \frac{2}{5} \;=\; \frac{1}{10} \;>\; 0.
+  \end{align*}
+
+  \item \textbf{Subcase I.1 (Unique $v_1$ triggers, so $\Ctot > \frac{\ell}{k}$, $2 b_{v_1}^{\used} + \Ctot \ge \ell + 3$, and $\defm_{\widetilde{M}^*}(\widetilde{z}) \le \frac{k}{\ell}(2 d_{v_1} + \Ctot) - 1$):}
+  \begin{enumerate}[label=(\roman*),nosep]
+    \item \emph{$v = v_1$ with $d_{v_1} = u - b_{0, v_1}$:} $v_1 \notin \Wtight$ ($v_1$ already has $u$ guaranteed unused edges at $v_1$ from $I_0$ and $\{w_e v_1 : e \in D\}$).
+    \item \emph{$v = v_1$ with $d_{v_1} = a_{v_1} < \min(u - b_{0, v_1}, b_{v_1}^{\used} - k)$:} Vertex $v_1$ has no incident edges in $\widetilde{H}_0^{(3)}$. The $-\frac{2k}{\ell} d_{v_1}$ in $L_{v_1}(\widetilde{z})$ and $+\frac{2k}{\ell} d_{v_1}$ in $\defm_{\widetilde{M}^*}(\widetilde{z})$ cancel identically; substituting $\Ctot \le \ell - k + 2 - b_{v_1}^{\used}$ and~\eqref{eq:TC} ($2 b_{v_1}^{\used} + c_{v_1} \le \ell - 1$) yields
+    \begin{align*}
+      \BLP_{v_1} - L_{v_1}(\widetilde{z}) - \defm_{\widetilde{M}^*}(\widetilde{z})
+      &\;\ge\; \ell - 4k + 1 - \eta_{v_1} + \frac{k(k - 2)}{\ell} \\
+      &\qquad - \frac{1}{2}\left(1 - \frac{3k}{\ell}\right)(2 b_{v_1}^{\used} + c_{v_1}) \\
+      &\;\ge\; \frac{\ell - 5k}{2} + \frac{3}{2} - \eta_{v_1} + \frac{k^2 - \frac{7}{2}k}{\ell} \;\ge\; 1 - \frac{1.5}{15} \;=\; \frac{9}{10} \;>\; 0
+    \end{align*}
+    (since $k^2 - \frac{7}{2}k \ge -\frac{3}{2}$ for all $k \ge 3$ and $\ell \ge 15$).
+    \item \emph{$v = v_1$ with $d_{v_1} = b_{v_1}^{\used} - k < u - b_{0, v_1}$:} Here $-\frac{k}{\ell} d_{v_1} + \frac{k}{\ell}\Ctot \le -\frac{k}{\ell}(b_{v_1}^{\used} - k) + \frac{k}{\ell}(\ell - k + 2 - b_{v_1}^{\used}) = k + \frac{2k}{\ell} - \frac{2k}{\ell} b_{v_1}^{\used}$. Combining with $L_{v_1}(\widetilde{z})$ and~\eqref{eq:diamond} gives
+    \begin{align*}
+      \BLP_{v_1} - L_{v_1}(\widetilde{z}) - \defm_{\widetilde{M}^*}(\widetilde{z})
+      &\;\ge\; (\ell - 5k) + 1 - \eta_{v_1} - \frac{2k}{\ell} - \frac{1}{2}\left(1 - \frac{5k}{\ell}\right)(2 b_{v_1}^{\used} + c_{v_1}) \\
+      &\;\ge\; 1 - \frac{1}{2} - \frac{2}{5} \;=\; \frac{1}{10} \;>\; 0.
+    \end{align*}
+    \item \emph{$v \in \Wtight \setminus \{v_1\}$:} Here $d_v = 0$. Using $d_{v_1} \le u = k - 2$ and~\eqref{eq:dagger} ($\Ctot \le \ell - 2k + 1 - 2 b_v^{\used}$) gives $2 d_{v_1} + \Ctot \le \ell - 3 - 2 b_v^{\used}$. Substituting and applying~\eqref{eq:diamond} gives
+    \begin{align*}
+      \BLP_v - L_v(\widetilde{z}) - \defm_{\widetilde{M}^*}(\widetilde{z})
+      &\;\ge\; (\ell - 5k) + 1 - \eta_v + \frac{3k}{\ell} - \frac{1}{2}\left(1 - \frac{5k}{\ell}\right)(2 b_v^{\used} + c_v) \\
+      &\;\ge\; \frac{1}{2} + \frac{3k}{\ell} \;>\; \frac{1}{2} \;>\; 0.
+    \end{align*}
+  \end{enumerate}
+\end{itemize}
+
+In every case $L_v(y) \le \BLP_v$ holds for all $v \in \Wtight$, so Lemma~\ref{lem:gluing} completes the inductive step on $H_a$. Inducting down $\Tcut$ completes the proof of Theorem~\ref{thm:5k}. \qed
+
+%======================================================================
+\section{Breaking the \texorpdfstring{$5k$}{5k} Barrier: Proof of Theorem~\ref{thm:main} for \texorpdfstring{$k \ge 3$}{k >= 3}}\label{sec:claimC}
+%======================================================================
+
+Fix an integer $k \ge 3$ and set $\ell := \ell^*(k)$. By Proposition~\ref{prop:rounding}, if $\ell^*(k) \ge 5k$ (which holds for all $3 \le k \le 25$ and all odd $27 \le k \le 49$), then $\ell^*(k) = \ell_B(k)$ is odd and $\ge 5k$, so Theorem~\ref{thm:main} follows immediately from Theorem~\ref{thm:5k}.
+
+It therefore remains to treat the \emph{lower case}: $\ell = \ell^*(k) < 5k$. By Proposition~\ref{prop:rounding}, this implies that $\ell$ is odd,
+\[
+  k \;\ge\; 26, \qquad \ell \;\ge\; 129, \qquad \text{and} \qquad \gamma \;:=\; \frac{\ell}{k} \;\in\; \left(\frac{124}{25},\; 5\right) \;=\; (4.96,\; 5).
+\]
+By Lemmas~\ref{lem:cut-tree}, \ref{lem:root-atom}, and~\ref{lem:m3}, it suffices to execute the inductive step for an $m_a \ge 4$ child atom $H_a$ ($n' = |S'| \ge 3$).
+
+We first establish the coloop structure lemma used when edge-dropping terminates early in Branch~L. To keep edge identities unambiguous, we retain the exact same edge-ID ground set $E^*$ while varying only the incidence map ($\iota$ versus $\iota'$).
+
+\begin{lemma}[Coloops and $\Bmax$ for a maximal rank-preserving choice at $v_1$]\label{lem:coloop}
+Let $H_a$ be an $m_a \ge 4$ child atom ($P_a = S' \sqcup \{t_0\}$, $n' = |S'| \ge 3$), let $v_1 \in S'$, and let $D \subseteq \{e \in H_0^{(3)} : v_1 \in \iota(e)\}$ be a subset of dropped internal $3$-edges (each $e \in D$ retaining its edge ID in $E^* := \widetilde{H}_0^+(D) \sqcup Q$ with trimmed size-$2$ incidence $\iota(e) \setminus \{v_1\}$) such that the matroid union $\widetilde{M}^*(D) := \bigvee_{i=1}^k M_i$ (where $M_i$ is Lorea's matroid on $\calH_i := \widetilde{H}_0^+(D) \sqcup E_i$, with loops on $Q \setminus E_i$) has full rank $r(\widetilde{M}^*(D)) = k(n' - 1)$. Let
+\[
+  R \;:=\; \big\{e \in H_0^{(3)} \setminus D : v_1 \in \iota(e) \text{ and } r(\widetilde{M}^*(D \cup \{e\})) < k(n' - 1)\big\}
+\]
+be the set of undroppable remaining $3$-edges at $v_1$. Consider the submodular Edmonds rank-union function $f(B) := |B| + \sum_{i=1}^k r_{M_i}(E^* \setminus B)$ ($B \subseteq E^*$), whose minimum is $k(n' - 1)$, and let $\Bmax$ be the unique maximum minimizer of $f$ (which exists since minimizers of a submodular function form a finite lattice closed under union), with $\Xmin := E^* \setminus \Bmax$. Then:
+\begin{enumerate}[label=\textup{(\arabic*)}]
+  \item \emph{Coloop containment:} $R \subseteq \Bmax$.
+  \item \emph{Exact partition representation:} There exist partitions $\calQ_1, \dots, \calQ_k$ of $S'$ with common refinement $\calQ := \bigwedge_{i=1}^k \calQ_i = (Q_1, \dots, Q_q)$ ($v_1 \in Q_1$) such that
+  \begin{gather*}
+    \Bmax \;=\; E_{\widetilde{H}_0^+(D)}(\calQ) \sqcup \bigsqcup_{i=1}^k E_i(\calQ_i), \\
+    r_{M_i}(\Xmin) \;=\; n' - |\calQ_i|\ \ (\forall i), \qquad |\Bmax| \;=\; \sum_{i=1}^k (|\calQ_i| - 1).
+  \end{gather*}
+  \item \emph{$q = 2$ bound:} If $q = 2$, then $|R| \le e_{\widetilde{H}_0^+(D)}(\calQ) \le k$.
+  \item \emph{$q = 3$ $3$-part edge dichotomy:} If $q = 3$ and some $e \in R$ with $\iota(e) = \{v_1, x, y\}$ satisfies $x \in Q_2, y \in Q_3$ (so $e$ meets all three parts of $\calQ$), then $|R| \le k$. Otherwise, every $e \in R$ meets only two parts of $\calQ$ (so $R \subseteq E_{\widetilde{H}_0^+(D)}^{(2\text{-part})}(\calQ)$).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+\emph{(1)} Write $\iota$ for the incidence map of $\widetilde{H}_0^+(D) \sqcup Q$ (with trimmed size-$2$ incidences on $D$). Fix $e \in R$ with $\iota(e) = \{v_1, x, y\}$ ($x \neq y$ since $H_a$ is loopless with $3$ distinct vertices per $3$-edge). Let $\iota'$ agree with $\iota$ on $E^* \setminus \{e\}$ and assign $\iota'(e) := \{x, y\}$, let $\calH_i', M_i'$ be the corresponding hypergraph and Lorea matroid on the \emph{same} edge-ID ground set $E^*$, and set $f'(B) := |B| + \sum_{i=1}^k r_{M_i'}(E^* \setminus B)$. For any $B \subseteq E^*$: if $e \in B$, then $M_i'$ and $M_i$ agree on $E^* \setminus B$, so $f'(B) = f(B) \ge k(n' - 1)$; if $e \notin B$, then by rank monotonicity $f'(B) = |B| + \sum_{i=1}^k r_{M_i'}(E^* \setminus B) \ge (|B \cup \{e\}| - 1) + \sum_{i=1}^k r_{M_i}(E^* \setminus (B \cup \{e\})) = f(B \cup \{e\}) - 1 \ge k(n' - 1) - 1$. Since $e \in R$ implies $\min f' \le k(n' - 1) - 1$, there exists $B_e \subseteq E^*$ with $f'(B_e) = k(n' - 1) - 1$; set $X_e := E^* \setminus B_e$. Necessarily $e \in X_e$ (else $f(B_e) = f'(B_e) < k(n' - 1)$). Set $B_e^+ := B_e \sqcup \{e\}$ and $X_e^- := X_e \setminus \{e\} = E^* \setminus B_e^+$. Because $M_i$ and $M_i'$ agree on $X_e^- \subseteq X_e$, rank monotonicity gives $r_{M_i}(X_e^-) = r_{M_i'}(X_e^-) \le r_{M_i'}(X_e)$ for every $i = 1, \dots, k$. Therefore
+\begin{align*}
+  k(n' - 1) \;\le\; f(B_e^+)
+  &\;=\; |B_e| + 1 + \sum_{i=1}^k r_{M_i}(X_e^-) \\
+  &\;\le\; |B_e| + 1 + \sum_{i=1}^k r_{M_i'}(X_e) \;=\; f'(B_e) + 1 \;=\; k(n' - 1).
+\end{align*}
+Equality holds throughout, forcing both (i) $f(B_e^+) = k(n' - 1)$, hence $e \in B_e^+ \subseteq \Bmax$ by maximality of $\Bmax$, and (ii) $r_{M_i'}(X_e^-) = r_{M_i'}(X_e)$ for every $i = 1, \dots, k$.
+
+\medskip
+\noindent\emph{(2)} For each $i \in \{1, \dots, k\}$, choose a partition $\calQ_i$ of $S'$ achieving $r_{M_i}(\Xmin) = (n' - |\calQ_i|) + e_{\Xmin \cap \calH_i}(\calQ_i)$ (under $\iota$), and set $\calQ := \bigwedge_{i=1}^k \calQ_i$ and $B^* := E_{\widetilde{H}_0^+(D)}(\calQ) \sqcup \bigsqcup_{i=1}^k E_i(\calQ_i)$. Notice $g \in B^*$ iff there exists $i$ with $g \in \calH_i$ crossing $\calQ_i$.
+\begin{itemize}[nosep]
+  \item If some $g \in \Xmin \cap B^*$, choose $i_0$ with $g \in \calH_{i_0}$ crossing $\calQ_{i_0}$; then $r_{M_{i_0}}(\Xmin \setminus \{g\}) \le r_{M_{i_0}}(\Xmin) - 1$ while $r_{M_i}(\Xmin \setminus \{g\}) \le r_{M_i}(\Xmin)$ for $i \neq i_0$, giving $f(\Bmax \cup \{g\}) \le k(n' - 1)$ and contradicting maximality of $\Bmax$. Thus $\Xmin \cap B^* = \emptyset$, so $B^* \subseteq \Bmax$ and $e_{\Xmin \cap \calH_i}(\calQ_i) = 0$ for all $i$.
+  \item If some $g \in \Bmax \setminus B^*$, then for every $i$ either $g \notin \calH_i$ or $g$ does not cross $\calQ_i$. Hence $e_{(\Xmin \cup \{g\}) \cap \calH_i}(\calQ_i) = 0$ and $r_{M_i}(\Xmin \cup \{g\}) \le n' - |\calQ_i| = r_{M_i}(\Xmin)$ for all $i$, giving $f(\Bmax \setminus \{g\}) \le k(n' - 1) - 1$, impossible.
+\end{itemize}
+Thus $\Bmax = B^*$, and $|\Bmax| + \sum_{i=1}^k (n' - |\calQ_i|) = f(\Bmax) = k(n' - 1)$ yields $|\Bmax| = \sum_{i=1}^k (|\calQ_i| - 1)$.
+
+\medskip
+\noindent\emph{(3)} By~(1)--(2), $R \subseteq \Bmax \cap \widetilde{H}_0^+(D) = E_{\widetilde{H}_0^+(D)}(\calQ)$, so at $q = 2$, $|R| \le e_{\widetilde{H}_0^+(D)}(\calQ) \le |\Bmax| = \sum_{i=1}^k (|\calQ_i| - 1) \le k$.
+
+\medskip
+\noindent\emph{(4)} Suppose $q = 3$, $\calQ = (Q_1, Q_2, Q_3)$ ($v_1 \in Q_1$), and $e \in R$ with $\iota(e) = \{v_1, x, y\}$ has $x \in Q_2, y \in Q_3$. Let $B_e, X_e, B_e^+, X_e^-, \iota', \calH_i', M_i', f'$ be as in the proof of~(1) for this $e$. For each $i$, choose a partition $\calR_i$ of $S'$ achieving $r_{M_i'}(X_e) = (n' - |\calR_i|) + e_{X_e \cap \calH_i'}(\calR_i)$ (under $\iota'$), and set $\calR := \bigwedge_{i=1}^k \calR_i$ and $B(\calR) := E_{\widetilde{H}_0^+(D)}(\calR) \sqcup \bigsqcup_{i=1}^k E_i(\calR_i)$ (under $\iota$).
+\begin{itemize}[nosep]
+  \item \emph{$x, y$ lie in the same part of every $\calR_i$:} If $\iota'(e) = \{x, y\}$ crossed $\calR_i$, then deleting $e$ from $X_e$ would give $r_{M_i'}(X_e^-) \le r_{M_i'}(X_e) - 1$, contradicting~(1). Hence $x, y$ lie in the same part of every $\calR_i$ (and thus of $\calR$), and $e_{X_e^- \cap \calH_i}(\calR_i) = e_{X_e \cap \calH_i'}(\calR_i)$ for all $i$.
+  \item \emph{$B(\calR)$ is tight:} Every edge in $B(\calR) \setminus B_e^+$ lies in $X_e^-$ and belongs to $\calH_i$ while crossing $\calR_i$ for some $i$, so $|B(\calR)| \le |B_e^+| + \sum_{i=1}^k e_{X_e^- \cap \calH_i}(\calR_i)$. Since no edge of $(E^* \setminus B(\calR)) \cap \calH_i$ crosses $\calR_i$, $r_{M_i}(E^* \setminus B(\calR)) \le n' - |\calR_i|$. Using Part~(1),
+  \begin{align*}
+    k(n' - 1) \;\le\; f(B(\calR))
+    &\;\le\; |B(\calR)| + \sum_{i=1}^k (n' - |\calR_i|) \\
+    &\;\le\; |B_e^+| + \sum_{i=1}^k e_{X_e^- \cap \calH_i}(\calR_i) + \sum_{i=1}^k (n' - |\calR_i|) \\
+    &\;=\; f(B_e^+) \;=\; k(n' - 1),
+  \end{align*}
+  forcing $f(B(\calR)) = k(n' - 1)$ and $|B(\calR)| = \sum_{i=1}^k (|\calR_i| - 1)$.
+  \item \emph{$\calQ$ refines $\calR$:} Maximality of $\Bmax$ gives $B(\calR) \subseteq \Bmax$, so $\Xmin \cap B(\calR) = \emptyset$. Hence for every $i$, no edge of $\Xmin \cap \calH_i$ crosses $\calQ_i$ or $\calR_i$, so none crosses $\calQ_i \wedge \calR_i$. Thus $n' - |\calQ_i| = r_{M_i}(\Xmin) \le n' - |\calQ_i \wedge \calR_i|$, forcing $\calQ_i \wedge \calR_i = \calQ_i$ (i.e., $\calQ_i \le \calR_i$) for all $i$. Taking the meet over $i$ gives $\calQ = \bigwedge_i \calQ_i \le \bigwedge_i \calR_i = \calR$.
+  \item \emph{$v_1$ is separated from $\{x, y\}$ in $\calR$:} Since $f'(B_e) = k(n' - 1) - 1 < k(n' - 1) \le f(B_e)$, some $i_0$ has $r_{M_{i_0}}(X_e) > r_{M_{i_0}'}(X_e)$. If $v_1$ lay in the same part of $\calR_{i_0}$ as $\{x, y\}$, then $\iota(e) = \{v_1, x, y\}$ would not cross $\calR_{i_0}$, giving $r_{M_{i_0}}(X_e) \le (n' - |\calR_{i_0}|) + e_{X_e \cap \calH_{i_0}}(\calR_{i_0}) = r_{M_{i_0}'}(X_e)$, contradiction. Thus $v_1$ and $\{x, y\}$ lie in distinct parts of $\calR_{i_0}$ and hence of $\calR$.
+  \item \emph{Conclusion:} Since $\calQ = (Q_1, Q_2, Q_3)$ refines $\calR$, each part of $\calR$ is a union of parts of $\calQ$. Because $x \in Q_2$ and $y \in Q_3$ lie in the same part of $\calR$ while $v_1 \in Q_1$ lies in a distinct part, the unique such coarsening is $\calR = (Q_1, Q_2 \cup Q_3)$ ($|\calR| = 2$). Every $g \in R \subseteq E_{\widetilde{H}_0^+(D)}(\calQ) \cap \delta(v_1)$ meets $Q_1$ at $v_1$ and at least one of $Q_2, Q_3$, hence crosses $\calR$. Therefore $R \subseteq B(\calR)$ and $|R| \le |B(\calR)| = \sum_{i=1}^k (|\calR_i| - 1) \le k$. \qedhere
+\end{itemize}
+\end{proof}
+
+\subsection{Step 6.1: Standard \texorpdfstring{$M^*$}{M*}, Uniqueness of the Hard Vertex \texorpdfstring{$v_1$}{v\_1}, and Two-Branch Split}\label{sec:step61}
+
+Let $M^* = M_1^* \vee \dots \vee M_k^*$ be the standard Lorea matroid union on $E^* = H_0^+ \sqcup Q$ (full rank $r(M^*) = k(n' - 1)$ by Lemma~\ref{lem:full-rank}, since $\ell > 4.96k > 4k$). Define the \emph{standard weight vector} $z \in [0, 1]^{E^*}$ by
+\[
+  z_e \;:=\; \begin{cases}
+    \dfrac{3k}{\ell} & e \in E_3(H_0^+), \\[5pt]
+    \dfrac{2k}{\ell} & e \in E_2(H_0^+) = H_0^{(2)} \sqcup I_0^{(3)}, \\[5pt]
+    \dfrac{k}{\ell} & e \in Q
+  \end{cases}
+\]
+(all entries $\le \frac{3}{4.96} < 0.605 < 1$).
+
+For any $k$-tuple of partitions $(\calP_1, \dots, \calP_k)$ of $S'$ with common refinement $\calP = (Q_1, \dots, Q_q) := \bigwedge_{i=1}^k \calP_i$ ($q \ge 2$) and $J := \{i : |\calP_i| < q\}$, we have $z(H_0^+(\calP)) \ge \frac{k}{\ell}\sum_{j=1}^q d_{H_0^+}(Q_j)$, so~\eqref{eq:star} yields
+\begin{align*}
+  z(H_0^+(\calP)) + \sum_{i=1}^k z(E_i(\calP_i)) - \sum_{i=1}^k (|\calP_i| - 1)
+  &\;\ge\; \sum_{i \in J} \left(1 - \frac{k}{\ell} e_{E_i}(\calP)\right) \\
+  &\;\ge\; -\max\!\left(0,\;\; \frac{k}{\ell}\Ctot - 1\right).
+\end{align*}
+By~\eqref{eq:EU}, $\defm_{M^*}(z) := k(n' - 1) - \max\{y(E^*) : y \in \Pind(M^*),\; y \le z\} \le \max\!\big(0,\; \frac{k}{\ell}\Ctot - 1\big)$.
+
+For every $v \in \Vtight$, since $h_v = \ell - b_v^{\used} - b_{0, v} - c_v$ and $z_e \le \frac{3k}{\ell}$ on $H_0^+$, we have $L_v(z) \le \frac{3k}{\ell}(\ell - b_v^{\used} - b_{0, v} - c_v) + \frac{k}{2\ell} c_v = 3k - \frac{3k}{\ell} b_v^{\used} - \frac{3k}{\ell} b_{0, v} - \frac{5k}{2\ell} c_v$. Define $M_0(v) := \BLP_v - L_v(z)$. Because $\ell < 5k$, both $\frac{5k - \ell}{2\ell} c_v \ge 0$ and $\frac{3k}{\ell} b_{0, v} \ge 0$ are nonnegative and only help:
+\begin{equation*}\label{eq:M0}
+  M_0(v) \;\ge\; (\ell - 4k - \eta_v) - \left(1 - \frac{3k}{\ell}\right) b_v^{\used} + \frac{5k - \ell}{2\ell} c_v + \frac{3k}{\ell} b_{0, v}.
+  \tag{M0}
+\end{equation*}
+
+\begin{itemize}
+  \item \textbf{Route 1: $\Ctot \le \ell / k$ ($\defm_{M^*}(z) = 0$).}
+  If $M_0(v) \ge 0$ for all $v \in \Vtight$, any base $y \in \Pbase(M^*)$ with $y \le z$ satisfies $L_v(y) \le L_v(z) \le \BLP_v$ for all $v \in \Vtight$, and Lemma~\ref{lem:gluing} finishes the atom. Otherwise, any failing vertex $v_1 \in \Vtight$ ($M_0(v_1) < 0$) satisfies (by~\eqref{eq:M0} and $\eta_{v_1} \le \frac{1}{2}$)
+  \[
+    b_{v_1}^{\used} \;>\; \frac{\gamma(\gamma - 4)}{\gamma - 3}\,k - \frac{\gamma}{2(\gamma - 3)} \;>\; 2.429\,k - 1.27,
+  \]
+  since $\gamma \mapsto \frac{\gamma(\gamma - 4)}{\gamma - 3}$ is strictly increasing (derivative $\frac{(\gamma - 3)^2 + 3}{(\gamma - 3)^2} > 0$) and $\gamma \mapsto \frac{\gamma}{2(\gamma - 3)}$ is strictly decreasing on $[4.96, 5)$, with $\frac{4.96 \times 0.96}{1.96} = \frac{2976}{1225} > 2.429$ and $\frac{4.96}{3.92} = \frac{62}{49} < 1.27$. Two distinct failing vertices would give $b_{v_1}^{\used} + b_{v_2}^{\used} > 4.858k - 2.54 > 4k + 2 > \ell - k + 2$ (for all $k \ge 26$), contradicting~\eqref{eq:star0}. Hence $v_1$ is unique, every $w \in \Vtight \setminus \{v_1\}$ satisfies $M_0(w) \ge 0$, and setting $b_1 := b_{v_1}^{\used}$ and $\tilde{\alpha} := \frac{2 b_1 + c_{v_1}}{\ell} \in (0, 1)$, we have
+  \[
+    \tilde{\alpha} \;\ge\; \frac{2 b_1}{5k} \;>\; \frac{4.858k - 2.54}{5k} \;\ge\; \frac{123.768}{130} \;>\; 0.95 \;>\; 0.84 \qquad (k \ge 26).
+  \]
+  (Exact integer certificates for uniqueness and the required bound $\tilde{\alpha}\ge 0.84$ appear in Appendix~\ref{app:certificates}, Certificate~A.1.) This case routes directly into \textbf{Branch~H} (Section~\ref{sec:branchH}).
+
+  \item \textbf{Route 2: $\Ctot > \ell / k$ ($\defm_{M^*}(z) \le \frac{k}{\ell}\Ctot - 1$).}
+  Set $M(v) := M_0(v) - \big(\frac{k}{\ell}\Ctot - 1\big)$ for each $v \in \Vtight$. If $M(v) \ge 0$ for all $v \in \Vtight$, extending a maximum-size $y_1 \in \Pind(M^*)$ ($y_1 \le z$) to $y = y_1 + y_2 \in \Pbase(M^*)$ ($y_2 \ge 0$, $y_2(E^*) = \defm_{M^*}(z)$) yields $L_v(y) \le L_v(z) + \defm_{M^*}(z) \le \BLP_v$ for all $v \in \Vtight$, and Lemma~\ref{lem:gluing} finishes. Otherwise, for any two distinct $v_1, v_2 \in \Vtight$, using $1 - \frac{3k}{\ell} < \frac{2k}{\ell}$ ($\ell < 5k$), $\eta_v \le \frac{1}{2}$, and~\eqref{eq:star0} ($b_{v_1}^{\used} + b_{v_2}^{\used} + \Ctot \le \ell - k + 2$),
+  \begin{align*}
+    M(v_1) + M(v_2)
+    &\;\ge\; 2\left(\ell - 4k + \frac{1}{2}\right) - \frac{2k}{\ell}(\ell - k + 2) \\
+    &\;=\; \frac{2(\gamma^2 - 5\gamma + 1)}{\gamma}\,k + 1 - \frac{4}{\gamma} \;\ge\; \frac{1.6032}{4.96}\,k + 0.19 \;>\; 0
+  \end{align*}
+  (strictly increasing on $\gamma \in [4.96, 5)$; exact integer check in Appendix~\ref{app:certificates}, Certificate~A.2). Thus there is a unique $v_1 \in \Vtight$ with $M(v_1) < 0$, and every $w \in \Vtight \setminus \{v_1\}$ satisfies $M(w) \ge 0$. Set $b_1 := b_{v_1}^{\used}$ and $\tilde{\alpha} := \frac{2 b_1 + c_{v_1}}{\ell} \in [0, 1)$. Using $\Ctot \le \ell - k + 2 - b_1$, $\frac{1}{2} - \frac{2}{\gamma} > 0.096 > 0$, and $b_1 = \frac{\tilde{\alpha}\gamma k - c_{v_1}}{2}$,
+  \begin{equation*}\label{eq:Mlow}
+    \begin{aligned}
+      0 \;>\; M(v_1) &\;>\; \frac{\gamma^2 - 5\gamma + 1}{\gamma}\,k - \frac{\gamma - 4}{\gamma}\,b_1 + \frac{5 - \gamma}{2\gamma}\,c_{v_1} \\
+      &\;=\; \frac{\gamma^2 - 5\gamma + 1}{\gamma}\,k - \frac{\gamma - 4}{2}\,\tilde{\alpha} k + \frac{1}{2\gamma}\,c_{v_1}.
+    \end{aligned}
+    \tag{M-low}
+  \end{equation*}
+  In particular, \eqref{eq:Mlow} forces $b_1 > 0$ and hence $\tilde{\alpha} \in (0, 1)$.
+\end{itemize}
+
+In both routes, every $w \in \Vtight \setminus \{v_1\}$ satisfies the unified condition
+\begin{equation*}\label{eq:Wok}
+  M_0(w) - \max\!\left(0,\;\; \frac{k}{\ell}\Ctot - 1\right) \;\ge\; 0.
+  \tag{W-ok}
+\end{equation*}
+We now split solely on $\tilde{\alpha} \ge 0.84$ (\textbf{Branch~H}, Section~\ref{sec:branchH}) versus $\tilde{\alpha} < 0.84$ (\textbf{Branch~L}, Section~\ref{sec:branchL}, Route~2 only).
+
+\subsection{Step 6.2 (Branch~H: \texorpdfstring{$\tilde{\alpha} \ge 0.84$}{alpha >= 0.84}, All \texorpdfstring{$c_{v_1}$}{c\_v1}): Vertex-Deletion Matroid \texorpdfstring{$\widetilde{M}_{v_1}$}{M\_v1} with Standard Weights}\label{sec:branchH}
+
+Let $S'' := S' \setminus \{v_1\}$ ($|S''| = n' - 1 \ge 2$). By~\eqref{eq:TC} at $v_1 \in \Vtight$, $b_{v_1} + c_{v_1} \le 2 b_{v_1} + c_{v_1} \le \ell - 1$, so $h_{v_1} = \ell - b_{v_1} - c_{v_1} \ge 1$ unconditionally; hence $\delta_{H_0^+}(v_1) \neq \emptyset$. On $E^* = H_0^+ \sqcup Q$, define $2k$ matroids:
+\begin{itemize}[nosep]
+  \item for each $i \in \{1, \dots, k\}$, let $M_i^{\ominus v_1}$ be Lorea's hypergraphic matroid on vertex set $S''$ in which each $e \in H_0^+$ with $|\iota(e) \setminus \{v_1\}| \ge 2$ acts with vertex set $\iota(e) \setminus \{v_1\}$ (so $3$-edges $\{v_1, x, y\} \in H_0^{(3)}$ act as $2$-edges $\{x, y\}$ on $S''$), each $e \in E_i' = E_i \setminus Q_{v_1}$ acts on $S''$, and all other elements of $E^*$ ($E_2(H_0^+) \cap \delta(v_1)$, $E_i \cap Q_{v_1}$, and $Q \setminus E_i$) are loops;
+  \item for each $i \in \{1, \dots, k\}$, let $U_i^{v_1}$ be the rank-$1$ uniform matroid on the nonempty set $\delta_{H_0^+}(v_1) \sqcup (E_i \cap Q_{v_1})$ (all other elements of $E^*$ are loops).
+\end{itemize}
+Define the single matroid
+\[
+  \widetilde{M}_{v_1} \;:=\; \left(\bigvee_{i=1}^k M_i^{\ominus v_1}\right) \vee \left(\bigvee_{i=1}^k U_i^{v_1}\right).
+\]
+Observe $r(\widetilde{M}_{v_1}) \le k(n' - 2) + k = k(n' - 1)$. Whenever $r(\widetilde{M}_{v_1}) = k(n' - 1)$, every base $F^* \in \mathcal{B}(\widetilde{M}_{v_1})$ partitions into pairwise disjoint bases $T_i^{\ominus v_1} \in \mathcal{B}(M_i^{\ominus v_1})$ and singletons $\{f_i\} \in \mathcal{B}(U_i^{v_1})$ ($i = 1, \dots, k$): each $T_i^{\ominus v_1}$ trims to a spanning tree of $S''$ avoiding $v_1$ (each $3$-edge $\{v_1, x, y\} \in T_i^{\ominus v_1}$ trims to $\{x, y\}$ and is realized via $x - w_e - y$, leaving $w_e v_1$ unused), and each $f_i \in \delta_{H_0^+}(v_1) \sqcup (E_i \cap Q_{v_1})$ trims to a $2$-edge $\{v_1, w_i\}$ ($w_i \in S''$ since $H_a$ is loopless) attaching $v_1$ as a leaf to $S''$. Thus $F_i^* := T_i^{\ominus v_1} \sqcup \{f_i\}$ trims to a spanning tree of $S'$ in which $v_1$ has degree $1$. Letting $k_H := |\{i : f_i \in \delta_{H_0^+}(v_1)\}|$ and $u_{v_1} := k - k_H = |F^* \cap Q_{v_1}|$, any balanced orientation of $Q \setminus F^*$ uses at $v_1$ at most
+\[
+  \used(v_1) \;\le\; b_1 + k_H + u_{v_1} + \left\lceil \frac{c_{v_1} - u_{v_1}}{2} \right\rceil \;\le\; b_1 + k + \left\lceil \frac{c_{v_1}}{2} \right\rceil.
+\]
+Because $\ell$ is odd ($\ell - 1$ even) and $2 b_1 + c_{v_1} \le \ell - 1$ by~\eqref{eq:TC}, checking both parities of $c_{v_1}$ gives $b_1 + \lceil c_{v_1}/2 \rceil \le \frac{\ell - 1}{2}$, hence $\used(v_1) \le \frac{\ell - 1}{2} + k \le \ell - k + 2 = \ell - u$ (since $\ell \ge 4k - 5$). Therefore \emph{no degree constraint is needed at $v_1$}, and we set $\Wtight := \Vtight \setminus \{v_1\}$.
+
+We retain the \emph{exact same standard weight vector} $z = (\frac{3k}{\ell}, \frac{2k}{\ell}, \frac{k}{\ell})$ from Step~6.1.
+
+\subsubsection*{Step 6.2.1: Simultaneous Proof of Full Rank and 3-Term Deficit}
+
+For any $x \in [0, 1]^{E^*}$ ($x = \mathbf{1}$ for rank $r(\widetilde{M}_{v_1})$; $x = z$ for $\defm_{\widetilde{M}_{v_1}}(z)$), substitute Lorea's rank formula for $M_i^{\ominus v_1}$ and $r_{U_i^{v_1}}(A) = \min_{s_i \in \{0, 1\}} \big((1 - s_i) + s_i |A \cap (\delta_{H_0^+}(v_1) \sqcup (E_i \cap Q_{v_1}))|\big)$ into~\eqref{eq:EU} and interchange finite minima. Setting $S_0 := \{i : s_i = 1\}$ and $m_0 := |S_0|$, $k(n' - 1) - \max\{y(E^*) : y \in \Pind(\widetilde{M}_{v_1}),\; y \le x\}$ equals the maximum over all $k$-tuples of partitions $(\calP_1, \dots, \calP_k)$ of $S''$ (with common refinement $\calP = (Q_1, \dots, Q_q) := \bigwedge_{i=1}^k \calP_i$, $q \ge 1$, $J := \{i : |\calP_i| < q\}$) and all $S_0 \subseteq \{1, \dots, k\}$ of
+\[
+  \Delta_x(\calP_1, \dots, \calP_k; S_0) \;:=\; m_0 + \sum_{i=1}^k (|\calP_i| - 1) - x\big(\Eact(\calP, S_0)\big),
+\]
+where:
+\begin{itemize}[nosep]
+  \item when $m_0 = 0$: $\Eact = \{e \in H_0^+ : \iota(e) \setminus \{v_1\} \text{ crosses } \calP\} \sqcup \bigsqcup_{i=1}^k E_i'(\calP_i)$;
+  \item when $m_0 \ge 1$: setting $\widetilde{\calP} := (\{v_1\}, Q_1, \dots, Q_q)$ (a $(q + 1)$-partition of $S'$), $\Eact = H_0^+(\widetilde{\calP}) \sqcup \bigsqcup_{i \in S_0} (E_i \cap Q_{v_1}) \sqcup \bigsqcup_{i=1}^k E_i'(\calP_i)$.
+\end{itemize}
+From~\eqref{eq:star0} ($b_1 + c_{v_1} + \Cptot \le \ell - k + 2$) and $b_1 + c_{v_1} = \frac{\tilde{\alpha}\ell + c_{v_1}}{2} \ge \frac{\tilde{\alpha}}{2}\ell$, we have $\Cptot \le (1 - \frac{\tilde{\alpha}}{2})\ell - k + 2$. Check all four regimes of $(m_0, q)$:
+
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{$m_0 = 0, q = 1$:} $\Delta_{\mathbf{1}} = \Delta_z = 0$.
+
+  \item \textbf{Case~A ($m_0 = 0, q \ge 2$):} Let $a_2, a_3$ be the numbers of edges in $E_2(H_0^+) \setminus \delta(v_1)$ and $E_3(H_0^+) \setminus \delta(v_1)$ crossing $\calP$, and let $a_3^{(v_1)}$ be the number of $3$-edges $\{v_1, x, y\} \in H_0^{(3)}$ with $x, y$ in distinct parts of $\calP$ (so $e_{\mathrm{act}} := a_2 + a_3 + a_3^{(v_1)}$). Applying~\eqref{eq:starstar} to $\widetilde{\calP} = (\{v_1\}, Q_1, \dots, Q_q)$ gives $\sum_{j=1}^q d_{H_0^+}(Q_j) \ge (q - 1)\ell + b_{v_1} - \sum_{i=1}^k e_{E_i'}(\calP)$. Each edge of $\delta_{H_0^+}(v_1)$ contributes $2$ to $\sum_{j=1}^q d_{H_0^+}(Q_j)$ if counted in $a_3^{(v_1)}$ and at most $1$ otherwise, so $\sum_{j=1}^q d_{H_0^+}(Q_j) \le 2 a_2 + 3 a_3 + 2 a_3^{(v_1)} + (h_{v_1} - a_3^{(v_1)}) = 2 a_2 + 3 a_3 + a_3^{(v_1)} + (\ell - b_{v_1} - c_{v_1})$ (with $3 a_3$ tightened to $2 a_3$ at $q = 2$). Using $2 b_{v_1} + c_{v_1} \ge 2 b_1 + c_{v_1} = \tilde{\alpha}\ell$, we obtain
+  \begin{align*}
+    2 a_2 + 3 a_3 + a_3^{(v_1)} &\;\ge\; (q - 2 + \tilde{\alpha})\ell - \sum_{i=1}^k e_{E_i'}(\calP) && (q \ge 2), \\
+    2 a_2 + 2 a_3 + a_3^{(v_1)} &\;\ge\; \tilde{\alpha}\ell - \sum_{i=1}^k e_{E_i'}(\calP) && (q = 2).
+  \end{align*}
+  \begin{itemize}[nosep]
+    \item \emph{Full rank ($x = \mathbf{1}$):} Since $\tilde{\alpha} \ge 0.84$, $\ell > 4.96k$, and $k \ge 26$:
+    \begin{itemize}[nosep]
+      \item $q = 2, J = \emptyset$: $2(e_{\mathrm{act}} + \sum_{i=1}^k e_{E_i'}(\calP)) \ge \tilde{\alpha}\ell > 0.84(4.96k) = 4.1664k > 2k$.
+      \item $q = 2, |J| \ge 1$: $2(e_{\mathrm{act}} + \sum_{i \notin J} e_{E_i'}(\calP)) \ge \tilde{\alpha}\ell - \Cptot \ge (\frac{3}{2}\tilde{\alpha} - 1)\ell + k - 2 > 2.2896k - 2 > 2k - 2 \ge 2(k - |J|)$.
+      \item $q \ge 3, J = \emptyset$: $3(e_{\mathrm{act}} + \sum_{i=1}^k e_{E_i'}(\calP)) \ge (q - 2 + 0.84)\ell > 3k(q - 1)$.
+      \item $q \ge 3, |J| \ge 1$: $3(e_{\mathrm{act}} + \sum_{i \notin J} e_{E_i'}(\calP)) \ge (q - 2)\ell + (\frac{3}{2}\tilde{\alpha} - 1)\ell + k - 2 > (q - 2)(4.96k) + 2.2896k - 2 > 3k(q - 1) > 3(k(q - 1) - |J|)$.
+    \end{itemize}
+    Thus $\Delta_{\mathbf{1}} \le 0$.
+    \item \emph{Deficit ($x = z$):} At $q = 2$, $z_2 a_2 + z_3(a_3 + a_3^{(v_1)}) = \frac{2k}{\ell} a_2 + \frac{3k}{\ell}(a_3 + a_3^{(v_1)}) \ge \frac{k}{\ell}(2 a_2 + 2 a_3 + a_3^{(v_1)}) \ge \tilde{\alpha}k - \frac{k}{\ell}\sum_{i=1}^k e_{E_i'}(\calP)$; at $q \ge 3$, $z_2 a_2 + z_3(a_3 + a_3^{(v_1)}) \ge \frac{k}{\ell}(2 a_2 + 3 a_3 + a_3^{(v_1)}) \ge (q - 2 + \tilde{\alpha})k - \frac{k}{\ell}\sum_{i=1}^k e_{E_i'}(\calP)$. Adding $\sum_{i=1}^k z(E_i'(\calP_i)) \ge \frac{k}{\ell}\sum_{i \notin J} e_{E_i'}(\calP)$ and subtracting from $\sum_{i=1}^k (|\calP_i| - 1) \le k(q - 1) - |J|$ gives, for every $q \ge 2$,
+    \[
+      \Delta_z \;\le\; (1 - \tilde{\alpha})k - |J| + \frac{k}{\ell}\sum_{i \in J} e_{E_i'}(\calP) \;\le\; (1 - \tilde{\alpha})k + \max\!\left(0,\;\; \frac{k}{\ell}\Cptot - 1\right).
+    \]
+  \end{itemize}
+
+  \item \textbf{Case~B1 ($m_0 \ge 1, q = 1$):} Here $\Eact = \delta_{H_0^+}(v_1) \sqcup \bigsqcup_{i \in S_0} (E_i \cap Q_{v_1})$.
+  \begin{itemize}[nosep]
+    \item \emph{Full rank ($x = \mathbf{1}$, parameter-free for all $c_{v_1}$):} Partition $S_0 = S_0^{(0)} \sqcup S_0^{(1)}$, where $S_0^{(0)} := \{i \in S_0 : E_i \cap Q_{v_1} = \emptyset\}$ and $S_0^{(1)} := \{i \in S_0 : |E_i \cap Q_{v_1}| \ge 1\}$. Since $\sum_{i \in S_0} |E_i \cap Q_{v_1}| \ge |S_0^{(1)}| = m_0 - |S_0^{(0)}|$, it suffices to show $h_{v_1} \ge |S_0^{(0)}|$. Every $i \in S_0^{(0)}$ has $|I_i| \ge 1$ inside $\delta_{H_a}(t_0) \setminus (I_0 \sqcup Q_{v_1})$, whose size is $b_1 + \sum_{v \neq v_1} b_v^{\used} + \Cptot$, so
+    \[
+      b_1 + \sum_{v \neq v_1} b_v^{\used} + \Cptot \;\ge\; |S_0^{(0)}|.
+    \]
+    From~\eqref{eq:TC} ($2(b_1 + b_{0, v_1}) + c_{v_1} \le \ell - 1$), we have $h_{v_1} = \ell - b_1 - b_{0, v_1} - c_{v_1} \ge 1 + b_1 + b_{0, v_1}$. Meanwhile, partitioning $\delta_{H_a}(t_0)$ gives $\ell = |I_0| + b_1 + c_{v_1} + \sum_{v \neq v_1} b_v^{\used} + \Cptot$, whence
+    \[
+      h_{v_1} \;=\; |I_0| - b_{0, v_1} + \sum_{v \neq v_1} b_v^{\used} + \Cptot \;\ge\; (k - 2) - b_{0, v_1} + |S_0^{(0)}| - b_1.
+    \]
+    Adding both lower bounds on $h_{v_1}$ cancels $b_1 + b_{0, v_1}$ identically and yields $2 h_{v_1} \ge k - 1 + |S_0^{(0)}| \ge 2|S_0^{(0)}| - 1$ (since $|S_0^{(0)}| \le m_0 \le k$). By parity of $2 h_{v_1}$, $h_{v_1} \ge |S_0^{(0)}|$ and $\Delta_{\mathbf{1}} \le 0$.
+    \item \emph{Deficit ($x = z$):} By~\eqref{eq:TC}, $h_{v_1} = \ell - b_{v_1} - c_{v_1} \ge \frac{\ell + 1 - c_{v_1}}{2}$, so $z(\delta_{H_0^+}(v_1)) \ge \frac{2k}{\ell} h_{v_1} \ge k + \frac{k}{\ell} - \frac{k}{\ell} c_{v_1}$.
+    \begin{itemize}[nosep]
+      \item If $m_0 = k$: $\sum_{i \in S_0} z(E_i \cap Q_{v_1}) = \frac{k}{\ell} c_{v_1}$, giving $\Delta_z \le k - (k + \frac{k}{\ell} - \frac{k}{\ell} c_{v_1}) - \frac{k}{\ell} c_{v_1} = -\frac{k}{\ell} < 0$.
+      \item If $1 \le m_0 \le k - 1$: $\Delta_z \le (k - 1) - (k + \frac{k}{\ell} - \frac{k}{\ell} c_{v_1}) < \frac{k}{\ell} c_{v_1} - 1 \le \frac{k}{\ell}\Ctot - 1$.
+    \end{itemize}
+  \end{itemize}
+
+  \item \textbf{Case~B2 ($m_0 \ge 1, q \ge 2$):} The partition $\widetilde{\calP} = (\{v_1\}, Q_1, \dots, Q_q)$ has $q + 1 \ge 3$ parts, and $E_i(\widetilde{\calP}) = (E_i \cap Q_{v_1}) \sqcup E_i'(\calP)$.
+  \begin{itemize}[nosep]
+    \item \emph{Full rank ($x = \mathbf{1}$, parameter-free for all $c_{v_1}$):} Partition $S_0 \setminus J = K_{00} \sqcup K_{01}$, where $K_{00} := \{i \in S_0 \setminus J : e_{E_i}(\widetilde{\calP}) = 0\}$ and $K_{01} := \{i \in S_0 \setminus J : e_{E_i}(\widetilde{\calP}) \ge 1\}$ ($|K_{00}| + |K_{01}| = |S_0 \setminus J| \ge m_0 - |J|$). Since $u_i \ge \max(1, e_{E_i}(\widetilde{\calP}))$ and $\sum_{i=1}^k u_i \le \ell - k + 2$, we have $\sum_{i=1}^k e_{E_i}(\widetilde{\calP}) \le \ell - k + 2 - |K_{00}|$. Moreover, each $i \in K_{01}$ contributes $|E_i \cap Q_{v_1}| + e_{E_i'}(\calP) = e_{E_i}(\widetilde{\calP}) \ge 1$ to $\sum_{i \in S_0} |E_i \cap Q_{v_1}| + \sum_{i \notin J} e_{E_i'}(\calP)$. Applying~\eqref{eq:star} to $\widetilde{\calP}$ gives
+    \begin{align*}
+      3\left(e_{H_0^+}(\widetilde{\calP}) + \sum_{i \in S_0} |E_i \cap Q_{v_1}| + \sum_{i \notin J} e_{E_i'}(\calP)\right)
+      &\;\ge\; q\ell - (\ell - k + 2 - |K_{00}|) + 3|K_{01}| \\
+      &\;\ge\; (q - 1)\ell + k - 2 + m_0 - |J|.
+    \end{align*}
+    Subtracting $3\big(m_0 + \sum_{i=1}^k (|\calP_i| - 1)\big) \le 3k(q - 1) + 3 m_0 - 3|J|$ gives (using $m_0 \le k$, $|J| \ge 0$, $q \ge 2$, $\ell > 4.96k$, $k \ge 26$)
+    \[
+      (q - 1)(\ell - 3k) + k - 2 - 2 m_0 + 2|J| \;\ge\; (q - 1)(\ell - 3k) - k - 2 \;\ge\; \ell - 4k - 2 \;>\; 0,
+    \]
+    so $\Delta_{\mathbf{1}} \le 0$.
+    \item \emph{Deficit ($x = z$):} Applying~\eqref{eq:star} to $\widetilde{\calP}$ and multiplying by $\frac{k}{\ell}$ gives $z(H_0^+(\widetilde{\calP})) \ge kq - \frac{k}{\ell}\sum_{i=1}^k (|E_i \cap Q_{v_1}| + e_{E_i'}(\calP))$, whence
+    \[
+      \Delta_z \;\le\; m_0 + \sum_{i=1}^k (|\calP_i| - 1) - kq + \frac{k}{\ell}\sum_{i \notin S_0} |E_i \cap Q_{v_1}| + \frac{k}{\ell}\sum_{i \in J} e_{E_i'}(\calP).
+    \]
+    If $m_0 = k$ and $J = \emptyset$, both sums vanish and $m_0 + \sum_{i=1}^k (|\calP_i| - 1) = kq$, giving $\Delta_z \le 0$. If $m_0 < k$ or $|J| \ge 1$, then $m_0 + \sum_{i=1}^k (|\calP_i| - 1) \le kq - 1$, and the two sums run over disjoint subsets of $Q_{v_1}$ and $Q'$, giving $\Delta_z \le \frac{k}{\ell}(c_{v_1} + \Cptot) - 1 = \frac{k}{\ell}\Ctot - 1$.
+  \end{itemize}
+\end{enumerate}
+
+Combining all four regimes gives $r(\widetilde{M}_{v_1}) = k(n' - 1)$ and (since $(1 - \tilde{\alpha})k > 0$)
+\[
+  \defm_{\widetilde{M}_{v_1}}(z) \;\le\; \max\!\left((1 - \tilde{\alpha})k,\;\; (1 - \tilde{\alpha})k + \frac{k}{\ell}\Cptot - 1,\;\; \frac{k}{\ell}\Ctot - 1\right).
+\]
+
+\subsubsection*{Step 6.2.2: Verification of All Margins for $w \in \Wtight = \Vtight \setminus \{v_1\}$}
+
+For every $w \in \Vtight \setminus \{v_1\}$, \eqref{eq:M0} gives $M_0(w) = \BLP_w - L_w(z) \ge (\ell - 4k - \frac{1}{2}) - (1 - \frac{3k}{\ell}) b_w^{\used}$, and from~\eqref{eq:star0} ($b_w^{\used} + b_1 + c_{v_1} + \Cptot \le \ell - k + 2$) with $b_1 + c_{v_1} \ge \frac{\tilde{\alpha}}{2}\ell$, we have
+\begin{equation*}\label{eq:Hbal}
+  b_w^{\used} + \Cptot \;\le\; \left(1 - \frac{\tilde{\alpha}}{2}\right)\ell - k + 2.
+  \tag{H-bal}
+\end{equation*}
+We verify $M_0(w) - \defm_{\widetilde{M}_{v_1}}(z) \ge 0$ against each of the three terms in the maximum:
+\begin{enumerate}[label=\arabic*.]
+  \item \emph{Against $\frac{k}{\ell}\Ctot - 1$:} Immediate from~\eqref{eq:Wok} on both Route~1 and Route~2.
+  \item \emph{Against $(1 - \tilde{\alpha})k$:} Substituting $b_w^{\used} \le (1 - \frac{\tilde{\alpha}}{2})\ell - k + 2$ from~\eqref{eq:Hbal} (valid since $1 - \frac{3k}{\ell} > 0$) yields
+  \begin{align*}
+    M_0(w) - (1 - \tilde{\alpha})k
+    &\;\ge\; \left(\ell - 5k + \tilde{\alpha}k - \frac{1}{2}\right) - \left(1 - \frac{3k}{\ell}\right)\left(\left(1 - \frac{\tilde{\alpha}}{2}\right)\ell - k + 2\right) \\
+    &\;=\; \left(\frac{\gamma - 1}{2}\,\tilde{\alpha} - 1 - \frac{3}{\gamma}\right) k - \frac{5}{2} + \frac{6}{\gamma} \;=:\; G_0(\gamma, \tilde{\alpha}, k).
+  \end{align*}
+  On $(\gamma, \tilde{\alpha}) \in [4.96, 5) \times [0.84, 1)$ with $k \ge 26$, $\frac{\partial G_0}{\partial \tilde{\alpha}} = \frac{\gamma - 1}{2}k > 0$ and $\frac{\partial G_0}{\partial \gamma} = \frac{\tilde{\alpha}}{2}k + \frac{3k - 6}{\gamma^2} > 0$. Evaluating in exact rationals at $(\gamma, \tilde{\alpha}) = (\frac{124}{25}, \frac{21}{25})$,
+  \begin{align*}
+    G_0(\gamma, \tilde{\alpha}, k)
+    &\;\ge\; G_0\!\left(\frac{124}{25},\; \frac{21}{25},\; k\right)
+     \;=\; \left(\frac{2079}{1250} - \frac{199}{124}\right)k - \frac{5}{2} + \frac{75}{62} \\
+    &\;=\; \frac{4523}{77500}\,k - \frac{40}{31} \;\ge\; \frac{8799}{38750} \;>\; 0 \qquad (k \ge 26).
+  \end{align*}
+  (Exact integer certificate in Appendix~\ref{app:certificates}, Certificate~A.3.)
+  \item \emph{Against $(1 - \tilde{\alpha})k + \frac{k}{\ell}\Cptot - 1$:} Substituting $b_w^{\used} \le (1 - \frac{\tilde{\alpha}}{2})\ell - k + 2 - \Cptot$ from~\eqref{eq:Hbal} yields $\Cptot$-coefficient $(1 - \frac{3k}{\ell}) - \frac{k}{\ell} = 1 - \frac{4k}{\ell} > 0$, so dropping $(1 - \frac{4k}{\ell})\Cptot \ge 0$ gives
+  \[
+    M_0(w) - \left((1 - \tilde{\alpha})k + \frac{k}{\ell}\Cptot - 1\right) \;\ge\; G_0(\gamma, \tilde{\alpha}, k) + 1 \;>\; 1 \;>\; 0.
+  \]
+\end{enumerate}
+
+Extending a maximum-size $y_1 \in \Pind(\widetilde{M}_{v_1})$ ($y_1 \le z$) to a base $y \in \Pbase(\widetilde{M}_{v_1})$ with $y \ge y_1$ satisfies $L_w(y) \le L_w(z) + \defm_{\widetilde{M}_{v_1}}(z) \le \BLP_w$ for all $w \in \Wtight$. Lemma~\ref{lem:gluing} on $\widetilde{M}_{v_1}$ completes Branch~H.
+
+\subsection{Step 6.3 (Branch~L: \texorpdfstring{$\tilde{\alpha} < 0.84$}{alpha < 0.84}, Route~2 Only): Rank-preserving trimming at \texorpdfstring{$v_1$}{v\_1}}\label{sec:branchL}
+
+By Step~6.1, Branch~L occurs exclusively on Route~2 ($\Ctot > \ell/k$, $M(v_1) < 0$, and~\eqref{eq:Mlow} holds), and $r(\widetilde{M}^*(\emptyset)) = r(M^*) = k(n' - 1)$ by Lemma~\ref{lem:full-rank}. Set
+\[
+  \dcap \;:=\; \min\!\left(u - b_{0, v_1},\;\; \left\lceil \frac{\ell}{k}(-M(v_1)) \right\rceil\right) \;\ge\; 1.
+\]
+Among all subsets $D \subseteq \{e \in H_0^{(3)} : v_1 \in \iota(e)\}$ satisfying $|D| \le \dcap$ and $r(\widetilde{M}^*(D)) = k(n' - 1)$ (nonempty since $D = \emptyset$ qualifies), choose one of \emph{maximum cardinality} $d := |D| \le \dcap$ (in fact, any inclusion-maximal such subset $D$---for instance, obtained by greedily adding rank-preserving $3$-edges at $v_1$ until reaching $\dcap$ or until none remains---suffices for the argument below). Let $\widetilde{z} = (\frac{3k}{\ell}, \frac{2k}{\ell}, \frac{k}{\ell})$ on $(\widetilde{H}_0^{(3)}(D),\; \widetilde{H}_0^{(2)}(D) \sqcup I_0^{(3)},\; Q)$. Exactly as in Step~5.2, each dropped edge in $D$ lowers $\sum_{j=1}^q d_{H_0^+}(Q_j)$ by at most $2$, and since $\Ctot > \ell/k$,
+\[
+  \defm_{\widetilde{M}^*(D)}(\widetilde{z}) \;\le\; \frac{k}{\ell}(2d + \Ctot) - 1.
+\]
+Extend a maximum-size $y_1 \in \Pind(\widetilde{M}^*(D))$ ($y_1 \le \widetilde{z}$) to $y = y_1 + y_2 \in \Pbase(\widetilde{M}^*(D))$ with $y_2 \ge 0$ and $y_2(E^*) = \defm_{\widetilde{M}^*(D)}(\widetilde{z})$.
+
+\begin{enumerate}[label=\arabic*.]
+  \item \textbf{Every $w \in \Vtight \setminus \{v_1\}$ passes in all termination states:}
+  Dropping edges in $D$ only turns $3$-edges into $2$-edges at $w \neq v_1$, so $L_w(\widetilde{z}) \le L_w(z)$. Using $d \le \lceil \frac{\ell}{k}(-M(v_1)) \rceil < \frac{\ell}{k}(-M(v_1)) + 1$, dropping $\frac{5k - \ell}{2\ell} c_v \ge 0$ and $\frac{3k}{\ell} b_{0, v} \ge 0$ for $v\in\{w,v_1\}$, and substituting $\Ctot \le \ell - k + 2 - b_w^{\used} - b_1$ (from~\eqref{eq:star0}):
+  \begin{align*}
+    \BLP_w - L_w(\widetilde{z}) - \defm_{\widetilde{M}^*(D)}(\widetilde{z})
+    &\;>\; M(w) + 2 M(v_1) - \frac{2k}{\ell} \\
+    &\;\ge\; 3\ell - 15k + \frac{3k^2}{\ell} + \frac{3}{2} - \frac{8k}{\ell} + \frac{6k - \ell}{\ell} b_w^{\used} - \left(2 - \frac{9k}{\ell}\right) b_1.
+  \end{align*}
+  Since $6k - \ell > 0$, $2 - \frac{9k}{\ell} > 0$, and $b_1 < 0.42\ell$ (from $\tilde{\alpha} < 0.84$), substituting $b_w^{\used} \ge 0$ and $b_1 < 0.42\ell$ gives
+  \begin{align*}
+    \BLP_w - L_w(\widetilde{z}) - \defm_{\widetilde{M}^*(D)}(\widetilde{z})
+    &\;>\; \frac{2.16\gamma^2 - 11.22\gamma + 3}{\gamma}\,k + \frac{3}{2} - \frac{8}{\gamma} \\
+    &\;>\; 0.0984\,k - 0.113 \;>\; 2.44 \;>\; 0 \qquad (k \ge 26)
+  \end{align*}
+  (strictly increasing on $\gamma \in [4.96, 5)$; exact integer certificate in Appendix~\ref{app:certificates}, Certificate~A.4).
+
+  \item \textbf{Vertex $v_1$ passes in all three termination states:}
+  \begin{itemize}
+    \item \emph{State 1 ($d = u - b_{0, v_1}$):} $v_1$ already has $b_{0, v_1} + d = u$ guaranteed unused edges at $v_1$ from $I_0$ and $\{w_e v_1 : e \in D\}$; set $\Wtight := \Vtight \setminus \{v_1\}$ and apply Lemma~\ref{lem:gluing}.
+
+    \item \emph{State 2 ($d = \lceil \frac{\ell}{k}(-M(v_1)) \rceil < u - b_{0, v_1}$):} Every edge of $D$ was a $3$-edge at $v_1$ (weight $\frac{3k}{\ell}$) and is no longer incident to $v_1$ in $\widetilde{H}_0^+(D)$, so $L_{v_1}(\widetilde{z}) = L_{v_1}(z) - \frac{3k}{\ell} d$ identically. Adding $\defm_{\widetilde{M}^*(D)}(\widetilde{z}) \le \frac{k}{\ell}(2d + \Ctot) - 1$ gives $\BLP_{v_1} - L_{v_1}(\widetilde{z}) - \defm_{\widetilde{M}^*(D)}(\widetilde{z}) \ge M(v_1) + \frac{k}{\ell} d \ge 0$; set $\Wtight := \Vtight$ and apply Lemma~\ref{lem:gluing}.
+
+    \item \emph{State 3 ($d < \dcap$, hence $d \le u - 1 - b_{0, v_1} \le k - 3$, and by maximality of $|D|$ every edge in $R := \{e \in H_0^{(3)} \setminus D : v_1 \in \iota(e)\}$ is undroppable):}
+    In $\widetilde{H}_0^+(D)$, vertex $v_1$ has $|R|$ incident $3$-edges (weight $\frac{3k}{\ell}$) and $h_{v_1} - d - |R|$ incident $2$-edges (weight $\frac{2k}{\ell}$), so $L_{v_1}(\widetilde{z}) = 2k - \frac{2k}{\ell}(b_1 + b_{0, v_1}) - \frac{3k}{2\ell} c_{v_1} - \frac{2k}{\ell} d + \frac{k}{\ell}|R|$. The $\pm \frac{2k}{\ell} d$ terms cancel against $\defm_{\widetilde{M}^*(D)}(\widetilde{z}) \le \frac{k}{\ell}(2d + \Ctot) - 1$, and dropping $\frac{2k}{\ell} b_{0, v_1} \ge 0$ gives
+    \begin{equation*}\label{eq:Mnew}
+      \begin{aligned}
+        M_{\mathrm{new}}(v_1) &\;:=\; \BLP_{v_1} - L_{v_1}(\widetilde{z}) - \defm_{\widetilde{M}^*(D)}(\widetilde{z}) \\
+        &\;\ge\; \left(\ell - 3k + \frac{1}{2}\right) - \left(1 - \frac{2k}{\ell}\right) b_1 \\
+        &\qquad - \left(\frac{1}{2} - \frac{3k}{2\ell}\right) c_{v_1} - \frac{k}{\ell}(|R| + \Ctot).
+      \end{aligned}
+      \tag{M-new}
+    \end{equation*}
+    If $R = \emptyset$, then $|R| = 0 \le k$. Otherwise, apply Lemma~\ref{lem:coloop} to $\Bmax$ with partition $\calQ = (Q_1, \dots, Q_q)$ ($v_1 \in Q_1$). Since $\emptyset \neq R \subseteq \Bmax \cap \widetilde{H}_0^+(D) = E_{\widetilde{H}_0^+(D)}(\calQ)$, at least one edge crosses $\calQ$, forcing $q \ge 2$. Letting $e_2, e_3$ be the numbers of edges in $E_{\widetilde{H}_0^+(D)}(\calQ)$ meeting $2, 3$ parts of $\calQ$, subtracting $2 e_2 + 3 e_3 + 2d + \sum_{i=1}^k e_{E_i}(\calQ) \ge (q - 1)\ell$ (from~\eqref{eq:star} and drop loss $\le 2d$) from $3|\Bmax| = 3(e_2 + e_3 + \sum_{i=1}^k e_{E_i}(\calQ_i)) \le 3k(q - 1)$ yields
+    \begin{equation*}\label{eq:E2}
+      e_2 \;\le\; (3k - \ell)(q - 1) + 2d + \Ctot.
+      \tag{E2}
+    \end{equation*}
+    We check all cases (with exact integer certificates in Appendix~\ref{app:certificates}, Certificate~A.5):
+    \begin{itemize}[nosep]
+      \item \emph{$q \ge 5$:} \eqref{eq:E2} gives $0 \le e_2 \le 4(3k - \ell) + 2(k - 3) + (\ell - k + 2) = (13 - 3\gamma)k - 4 < -1.88k - 4 < 0$, impossible.
+      \item \emph{$q = 4$:} \eqref{eq:E2} gives $0 \le e_2 \le 3(3k - \ell) + 2(k - 3) + (\ell - k + 2 - b_1) = (10 - 2\gamma)k - 4 - b_1 < 0.08k - 4 - b_1$, forcing $b_1 < 0.08k$. Substituting into~\eqref{eq:Mlow} (dropping $\frac{5 - \gamma}{2\gamma} c_{v_1} \ge 0$) gives $M(v_1) > (\gamma - 5.08 + \frac{1.32}{\gamma})k > \frac{0.7248}{4.96}k > 0.14k > 0$, contradicting $M(v_1) < 0$.
+      \item \emph{$R = \emptyset$, or $q = 2$, or ($q = 3$ with $R$ containing a $3$-part edge):} By Lemma~\ref{lem:coloop}(3)--(4), $|R| \le k$, so $|R| + \Ctot \le \ell + 2 - b_1$. Substituting into~\eqref{eq:Mnew} and using $2 b_1 + c_{v_1} < 0.84\ell$ gives
+      \begin{align*}
+        M_{\mathrm{new}}(v_1)
+        &\;\ge\; \left(\ell - 4k + \frac{1}{2} - \frac{2k}{\ell}\right) - \frac{1}{2}\left(1 - \frac{3k}{\ell}\right)(2 b_1 + c_{v_1}) \\
+        &\;>\; (0.58\gamma - 2.74)k + \frac{1}{2} - \frac{2}{\gamma} \;>\; 0.1368k + 0.096 \;>\; 0.
+      \end{align*}
+      \item \emph{$q = 3$ with $R \subseteq E_{\widetilde{H}_0^+(D)}^{(2\text{-part})}(\calQ)$:} By~\eqref{eq:E2} with $d \le k - 3$, $|R| \le e_2 \le 8k - 2\ell - 6 + \Ctot$, whence $|R| + \Ctot \le 8k - 2\ell - 6 + 2(\ell - k + 2 - b_1) = 6k - 2 - 2 b_1$. Substituting into~\eqref{eq:Mnew} gives
+      \[
+        M_{\mathrm{new}}(v_1) \;\ge\; \left(\ell - 3k - \frac{6k^2}{\ell} + \frac{1}{2} + \frac{2k}{\ell}\right) - \left(\frac{1}{2} - \frac{2k}{\ell}\right)(2 b_1 + c_{v_1}) - \frac{k}{2\ell} c_{v_1}.
+      \]
+      Both coefficients are negative ($\ell > 4k$). Substituting $2 b_1 + c_{v_1} < 0.84\ell$ and rearranging~\eqref{eq:Mlow} at $\tilde{\alpha} < 0.84$ to $\frac{k}{2\ell} c_{v_1} = \frac{1}{2\gamma} c_{v_1} < \frac{21}{50}(\gamma - 4)k - \frac{\gamma^2 - 5\gamma + 1}{\gamma}k$ yields
+      \[
+        M_{\mathrm{new}}(v_1) \;>\; \left(1.16\gamma - 4.64 - \frac{5}{\gamma}\right)k + \frac{1}{2} + \frac{2}{\gamma} \;>\; 0.1055k + 0.90 \;>\; 0
+      \]
+      (since $1.16\gamma - 4.64 - \frac{5}{\gamma}$ is strictly increasing on $\gamma \ge 4.96$ and $\frac{2}{\gamma} > 0.40$ for $\gamma < 5$).
+    \end{itemize}
+    Set $\Wtight := \Vtight$ and apply Lemma~\ref{lem:gluing}.
+  \end{itemize}
+\end{enumerate}
+
+In both branches, the inductive step on $H_a$ succeeds preserving (Spanning) and $(\mathcal{I}_u)$. Completing the top-down induction down $\Tcut$ contradicts the minimal counterexample $G$, concluding the proof of Theorem~\ref{thm:main} for all $k \ge 2$. \qed
+
+%======================================================================
+\section{Formal verification and provenance}\label{sec:formalization}
+%======================================================================
+
+\subsection{Companion Lean~4 Formalization and Architectural Correspondence}
+
+{\emergencystretch=1.5em
+The proofs above use the classical results recalled in Section~\ref{sec:classical}. The companion Lean~4.37.0 development uses no external packages. The file \code{Witness.lean} checks the following results and prints their axiom dependencies. These are limited to \code{propext}, \code{Classical.choice} and \code{Quot.sound}.
+\begin{itemize}[nosep]
+  \item \code{Kriesell.claimA} proves Theorem~\ref{thm:main} for $k=2$, with cut bound six.
+  \item \code{Kriesell.claimB} proves Theorem~\ref{thm:5k} at $\ell_B(k)$. The corollary \code{Kriesell.allOdd} in \code{Witness.lean} proves its full statement by monotonicity in the cut bound.
+  \item \code{Kriesell.claimC} proves Theorem~\ref{thm:main} for every $k\ge3$ at $\ell^*(k)$.
+\end{itemize}
+The development includes its own proofs of the cut, matroid and rounding results needed for these theorems. The companion file \code{STATEMENT_MAP.md} lists the corresponding declarations and identifies statements proved only in the text. Four differences between the two arguments are worth noting.
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item \emph{Two-tree lifting:} Section~\ref{sec:k2} uses Lemma~\ref{lem:preassigned} (pre-assigned contraction via Lorea/Edmonds) and Lemma~\ref{lem:lifting-k2}, whereas \code{Kriesell.claimA} uses a standalone restricted-color $2$-packing theorem (\code{Kriesell/HyperPacking.lean}, \code{Kriesell/Lifting.lean}) with zero rational arithmetic or general matroid machinery.
+  \item \emph{Splitting and decomposition.} The text uses Mader's theorem~\cite{Mader1978} and a global tree of tight cuts. Lean proves the splitting results for a uniform terminal cut bound in \code{SplittingOff.lean} and \code{OddSplitting.lean}. For $k\ge3$ the induction in \code{AtomDecomp.lean} and \code{AtomGluing.lean} requires at least $k-2$ unused edges at each tight terminal. This stronger induction hypothesis avoids constructing the global tree.
+  \item \emph{Branch~H matroid encoding and rational rounding:} Section~\ref{sec:branchH} writes $\widetilde{M}_{v_1}$ as the union of $k$ vertex-deleted Lorea matroids and $k$ rank-$1$ uniform matroids $U_i^{v_1}$, and Section~\ref{sec:framework} states Lemma~\ref{lem:kls} over $\mathbb{R}$ with weights $(1, \frac{1}{2})$. In Lean, \code{Kriesell/ClaimCMatroids.lean} encodes all $2k$ components inside a single $2k$-component Lorea union by representing each $U_i^{v_1}$ on a fixed $2$-vertex subset, and \code{Kriesell/IterativeRounding.lean} works over exact rationals (\code{Kriesell/Rat.lean}) with doubled integer weights $(2, 1)$ and fixed-size loop-masked minors.
+  \item \emph{Cleared-denominator arithmetic:} Section~\ref{sec:claimC} presents $\gamma$-monotonicity bounds in the main text for readability, while Appendix~\ref{app:certificates} mirrors the exact \code{Int} polynomial certificates proved in \code{Kriesell/ClaimCStep51.lean} (\code{step51_trichotomy} uses Certificates~A.1--A.4 to package its trichotomy and margin fields, while \code{Kriesell/ClaimC.lean} consumes only the A.1--A.2 routing outputs and \code{Kriesell/ClaimCBranchH.lean} and \code{Kriesell/ClaimC.lean} discharge the Branch~H and Branch~L margins directly via equivalent pure-\code{Nat} cleared-denominator cores, leaving Certificate~A.5 in \code{Kriesell/ClaimCStep51.lean} as standalone library lemmas; \code{Kriesell/ClaimB.lean} similarly uses cleared-denominator \code{Nat} arithmetic for Section~\ref{sec:claimB}).
+\end{enumerate}
+\par}
+
+\subsection{Contributions and review status}
+
+This report documents an autonomous AI research project. No human authorship of the mathematical arguments, formal proofs or manuscript text is claimed.
+\begin{itemize}[nosep]
+  \item \textbf{Jesse VanNewkirk} initiated and commissioned the project, set its goals and decided which lines of research to continue. He makes no claim to having devised or independently verified the proofs.
+  \item \textbf{Gemini Neon} and its subagents carried out the central mathematical work, including the literature search, discovery and refinement of the arguments, Lean formalization, drafting and internal review.
+  \item \textbf{ChatGPT Astra} helped plan successive runs, refine research priorities and verification procedures, inspect the mathematical and formal claims, and edit the manuscript and accompanying files.
+\end{itemize}
+No independent human referee has checked the manuscript. Lean checks the formal statements and proofs. Whether those statements express the intended results, whether the exposition is correct and whether the results are new remain separate questions.
+Searches through December 29, 2026 included arXiv, Hexagon and the public index of Mathfell. They did not identify an earlier result implying either improvement in this generality. Coverage of recent work and full texts was incomplete.
+
+\smallskip
+\noindent\textit{Version 1.0.0.} The report and figures are offered under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0} and the Lean sources under \href{https://www.apache.org/licenses/LICENSE-2.0}{Apache 2.0}, to the extent the project holds the relevant rights.
+
+%======================================================================
+\appendix
+\section{Cleared-Denominator Exact Integer Verification of Lower-Case Inequalities}\label{app:certificates}
+%======================================================================
+
+In the lower case of Section~\ref{sec:claimC}, $k \ge 26$, $\ell \ge 129$ is odd, $\frac{124}{25}k < \ell \le 5k - 1$, and $25\ell \ge 124k$. Write
+\[
+  25\ell \;=\; 124k + \delta, \qquad \text{where } \delta \in \mathbb{Z}_{\ge 0} \text{ (in fact } 1 \le \delta \le k - 25\text{)}.
+\]
+Every inequality in Section~\ref{sec:claimC} that relied on $\gamma = \ell/k \in (4.96, 5)$ reduces to proving a quadratic or linear polynomial $P(\ell, k) > 0$. Substituting $25\ell = 124k + \delta$ into $625\,P(\ell, k)$ yields an exact polynomial in $(k, \delta)$ whose positivity at $k \ge 26, \delta \ge 0$ is immediate by elementary integer arithmetic, eliminating all decimal rounding.
+
+\paragraph{Certificate A.1 (Step~6.1, Route~1 Uniqueness and $\tilde{\alpha} \ge \frac{21}{25} = 0.84$).}
+If $M_0(v) < 0$ for a tight vertex $v$, then~\eqref{eq:M0} (with $\eta_v \le \frac{1}{2}$) multiplied by $2\ell$ gives $(2\ell - 6k)\,b_v^{\used} > 2\ell^2 - 8k\ell - \ell$.
+\begin{itemize}[nosep]
+  \item \emph{Uniqueness:} If two distinct tight vertices $v_1, v_2$ both satisfied $M_0(v_i)<0$, summing would give $(2\ell - 6k)(b_{v_1}^{\used} + b_{v_2}^{\used}) > 4\ell^2 - 16k\ell - 2\ell$, whereas~\eqref{eq:star0} gives $b_{v_1}^{\used} + b_{v_2}^{\used} \le \ell - k + 2$, hence $(2\ell - 6k)(b_{v_1}^{\used} + b_{v_2}^{\used}) \le 2\ell^2 - 8k\ell + 6k^2 + 4\ell - 12k$. Subtracting leaves
+  \[
+    P_{\mathrm{R1}}(\ell, k) \;:=\; 2\ell^2 - 8k\ell - 6k^2 - 6\ell + 12k,
+  \]
+  and
+  \[
+    625\,P_{\mathrm{R1}}(\ell, k) \;=\; (2202k - 11100)k + (296k - 150)\delta + 2\delta^2 \;>\; 0 \qquad (k \ge 26,\ \delta \ge 0),
+  \]
+  since $2202 \cdot 26 = 57252 > 11100$ and $296 \cdot 26 = 7696 > 150$. Thus $v_1$ is unique.
+  \item \emph{Bound $\tilde{\alpha} \ge \frac{21}{25}$:} Since $2 b_1 + c_{v_1} \ge 2 b_1$, we have $(\ell - 3k)(2 b_1 + c_{v_1}) \ge 2(\ell - 3k) b_1 > 2\ell^2 - 8k\ell - \ell$. To show $25(2 b_1 + c_{v_1}) \ge 21\ell$, it suffices that $25(2\ell^2 - 8k\ell - \ell) \ge 21\ell(\ell - 3k)$, i.e., $\ell(29\ell - 137k - 25) \ge 0$. Indeed,
+  \begin{align*}
+    25(29\ell - 137k - 25) &\;=\; 29(124k + \delta) - 3425k - 625 \\
+    &\;=\; 171k + 29\delta - 625 \;\ge\; 171 \cdot 26 - 625 \;=\; 3821 \;>\; 0.
+  \end{align*}
+\end{itemize}
+
+\paragraph{Certificate A.2 (Step~6.1, Route~2 Uniqueness).}
+Multiplying the Route~2 pair sum bound $M(v_1) + M(v_2) \ge 2(\ell - 4k + \frac{1}{2}) - \frac{2k}{\ell}(\ell - k + 2)$ by $2\ell$ gives $P_{\mathrm{R2}}(\ell, k) := 4\ell^2 - 20k\ell + 4k^2 + 2\ell - 8k$, and
+\[
+  625\,P_{\mathrm{R2}}(\ell, k) \;=\; 2004k^2 + 492k\delta + 4\delta^2 + 1200k + 50\delta \;>\; 0 \qquad (\forall k \ge 1,\ \delta \ge 0).
+\]
+
+\paragraph{Certificate A.3 (Step~6.2, Branch~H Margin $G_0 > 0$).}
+Since $\tilde{\alpha} \ge \frac{21}{25}$ and $1 - \frac{3k}{\ell} > 0$, the bound $G_0(\gamma, \tilde{\alpha}, k) \ge G_0(\gamma, \frac{21}{25}, k)$ cleared by $50\ell$ equals
+\begin{align*}
+  P_H(\ell, k) &\;:=\; 50\ell\!\left(\ell - 5k + \frac{21}{25}k - \frac{1}{2}\right) - 50(\ell - 3k)\!\left(\frac{29}{50}\ell - k + 2\right) \\
+  &\;=\; 21\ell^2 - 71k\ell - 150k^2 - 125\ell + 300k.
+\end{align*}
+Expanding $625\,P_H(\ell, k)$ with $25\ell = 124k + \delta$ gives
+\[
+  625\,P_H(\ell, k) \;=\; (9046k - 200000)k + (3433k - 3125)\delta + 21\delta^2 \;>\; 0 \qquad (k \ge 26,\ \delta \ge 0),
+\]
+since $9046 \cdot 26 = 235196 > 200000$ and $3433 \cdot 26 = 89258 > 3125$.
+
+\paragraph{Certificate A.4 (Step~6.3, Branch~L Margin for $w \neq v_1$).}
+In Step~6.3(1), after dropping $\frac{6k - \ell}{\ell} b_w^{\used} \ge 0$, substituting $b_1 < \frac{21}{50}\ell$ into $3\ell - 15k + \frac{3k^2}{\ell} + \frac{3}{2} - \frac{8k}{\ell} - (2 - \frac{9k}{\ell})b_1$ and multiplying by $50\ell$ yields
+\[
+  P_{L, w}(\ell, k) \;:=\; 108\ell^2 - 561k\ell + 150k^2 + 75\ell - 400k,
+\]
+and
+\[
+  625\,P_{L, w}(\ell, k) \;=\; (15258k - 17500)k + 12759k\delta + 108\delta^2 + 1875\delta \;>\; 0 \qquad (\forall k \ge 2,\ \delta \ge 0).
+\]
+
+\paragraph{Certificate A.5 (Step~6.3, Branch~L State~3 Cases).}
+\begin{itemize}[nosep]
+  \item \emph{$q \ge 5$:} Multiplying $(13k - 3\ell) - 4$ by $25$ yields $325k - 3(124k + \delta) - 100 = -47k - 3\delta - 100 < 0$, contradicting $e_2 \ge 0$.
+  \item \emph{$q = 4$:} From $0 \le e_2 \le 10k - 2\ell - 4 - b_1$, multiplying by $25$ gives $0 \le 250k - 2(124k + \delta) - 100 - 25 b_1 = 2k - 2\delta - 100 - 25 b_1$, forcing $25 b_1 < 2k$. Substituting $b_1 < \frac{2}{25}k$ into~\eqref{eq:Mlow} (dropping $\frac{5 - \gamma}{2\gamma} c_{v_1} \ge 0$) and multiplying by $25\ell$ gives $25\ell\,M(v_1) > P_{q4}(\ell, k) := 25\ell^2 - 127k\ell + 33k^2$, with
+  \[
+    625\,P_{q4}(\ell, k) \;=\; 11325k^2 + 3025k\delta + 25\delta^2 \;>\; 0,
+  \]
+  contradicting $M(v_1) < 0$.
+  \item \emph{$|R| \le k$ ($R = \emptyset$, $q = 2$, or $q = 3$ with a $3$-part edge):} Clearing $\big(\frac{29}{50}\ell - \frac{137}{50}k + \frac{1}{2} - \frac{2k}{\ell}\big)$ by $50\ell$ gives $P_{R \le k}(\ell, k) := 29\ell^2 - 137k\ell + 25\ell - 100k$, with
+  \[
+    625\,P_{R \le k}(\ell, k) \;=\; 21204k^2 + 3767k\delta + 29\delta^2 + 15000k + 625\delta \;>\; 0.
+  \]
+  \item \emph{$q = 3$, all edges of $R$ $2$-part:} Clearing $\big(\frac{58}{50}\ell - \frac{116}{25}k - \frac{5k^2}{\ell} + \frac{1}{2} + \frac{2k}{\ell}\big)$ by $50\ell$ gives $P_{q3}(\ell, k) := 58\ell^2 - 232k\ell - 250k^2 + 25\ell + 100k$, with
+  \[
+    625\,P_{q3}(\ell, k) \;=\; 16358k^2 + 8584k\delta + 58\delta^2 + 140000k + 625\delta \;>\; 0.
+  \]
+\end{itemize}
+All coefficients above are verified directly over $\mathbb{Z}$, completing the exact arithmetic certification of Section~\ref{sec:claimC}.
+
+%======================================================================
+\begin{thebibliography}{99}
+
+\bibitem{ACJ2012}
+A.~Aazami, J.~Cheriyan, and K.~R.~Jampani,
+\emph{Approximation algorithms and hardness results for packing element-disjoint Steiner trees in planar graphs},
+Algorithmica \textbf{63} (2012), no.~1--2, 425--456.
+
+\bibitem{AMM2026}
+L.~Aurichi, P.~Magalh\~aes J\'unior, and R.~S.~Monteiro,
+\emph{Kriesell's conjecture for infinite graphs},
+arXiv:2609.11534 (2026).
+
+\bibitem{CKKV2023}
+R.~\v{C}ada, A.~Kabela, T.~Kaiser, and P.~Vr\'ana,
+\emph{Packing $T$-connectors in graphs needs more connectivity},
+arXiv:2308.07218 (2023).
+
+\bibitem{DMP2016}
+M.~DeVos, J.~McDonald, and I.~Pivotto,
+\emph{Packing Steiner trees},
+J.~Combin.\ Theory Ser.~B \textbf{119} (2016), 178--213; preprint arXiv:1307.7621 (2013, rev.~2015).
+
+\bibitem{Edmonds1965}
+J.~Edmonds,
+\emph{Minimum partition of a matroid into independent subsets},
+J.~Res.\ Nat.\ Bur.\ Standards Sect.~B \textbf{69B} (1965), 67--72.
+
+\bibitem{Edmonds1970}
+J.~Edmonds,
+\emph{Submodular functions, matroids, and certain polyhedra},
+in \emph{Combinatorial Structures and Their Applications} (R.~Guy et al., eds.), Gordon and Breach, New York, 1970, pp.~69--87.
+
+\bibitem{Frank1992}
+A.~Frank,
+\emph{On a theorem of Mader},
+Discrete Math.\ \textbf{101} (1992), 49--57.
+
+\bibitem{FKK2003}
+A.~Frank, T.~Kir\'aly, and M.~Kriesell,
+\emph{On decomposing a hypergraph into $k$ connected sub-hypergraphs},
+Discrete Appl.\ Math.\ \textbf{131} (2003), no.~2, 373--383.
+
+\bibitem{JMS2003}
+K.~Jain, M.~Mahdian, and M.~R.~Salavatipour,
+\emph{Packing Steiner trees},
+in \emph{Proceedings of the 14th Annual ACM--SIAM Symposium on Discrete Algorithms (SODA 2003)}, SIAM, 2003, pp.~266--274.
+
+\bibitem{KLS2012}
+T.~Kir\'aly, L.~C.~Lau, and M.~Singh,
+\emph{Degree bounded matroids and submodular flows},
+Combinatorica \textbf{32} (2012), no.~6, 703--720.
+
+\bibitem{Kriesell2003}
+M.~Kriesell,
+\emph{Edge-disjoint trees containing some given vertices in a graph},
+J.~Combin.\ Theory Ser.~B \textbf{88} (2003), no.~1, 53--65.
+
+\bibitem{Kriesell2009}
+M.~Kriesell,
+\emph{Edge disjoint Steiner trees in graphs without large bridges},
+J.~Graph Theory \textbf{62} (2009), no.~2, 188--198.
+
+\bibitem{Kriesell2010}
+M.~Kriesell,
+\emph{Packing Steiner trees on four terminals},
+J.~Combin.\ Theory Ser.~B \textbf{100} (2010), no.~6, 546--553.
+
+\bibitem{Lau2006}
+L.~C.~Lau,
+\emph{On Approximate Min-Max Theorems for Graph Connectivity Problems},
+Ph.D.\ thesis, University of Toronto, 2006.
+
+\bibitem{Lau2007}
+L.~C.~Lau,
+\emph{An approximate max-Steiner-tree-packing min-Steiner-cut theorem},
+Combinatorica \textbf{27} (2007), no.~1, 71--90.
+
+\bibitem{LiLiLau2006}
+Z.~Li, B.~Li, and L.~C.~Lau,
+\emph{On achieving maximum multicast throughput in undirected networks},
+IEEE Trans.\ Inform.\ Theory \textbf{52} (2006), no.~6, 2467--2485.
+
+\bibitem{Lorea1975}
+M.~Lorea,
+\emph{Hypergraphes et matro\"ides},
+Cahiers Centre \'Etudes Rech.\ Op\'er.\ \textbf{17} (1975), 289--291.
+
+\bibitem{Mader1978}
+W.~Mader,
+\emph{A reduction method for edge-connectivity in graphs},
+Ann.\ Discrete Math.\ \textbf{3} (1978), 145--164.
+
+\bibitem{Menger1927}
+K.~Menger,
+\emph{Zur allgemeinen Kurventheorie},
+Fund.\ Math.\ \textbf{10} (1927), 96--115.
+
+\bibitem{NashWilliams1961}
+C.~St.~J.~A.~Nash-Williams,
+\emph{Edge-disjoint spanning trees of finite graphs},
+J.~London Math.\ Soc.\ \textbf{36} (1961), 445--450.
+
+\bibitem{PetingiRodriguez2000}
+L.~Petingi and J.~Rodriguez,
+\emph{Bounds on the maximum number of edge-disjoint Steiner trees of a graph},
+Congr.\ Numer.\ \textbf{145} (2000), 43--52.
+
+\bibitem{Sun2026}
+Y.~Sun,
+\emph{Steiner type packing problems in digraphs: A survey},
+arXiv:2206.12092v6 (2022, rev.~May 2026).
+
+\bibitem{Tutte1961}
+W.~T.~Tutte,
+\emph{On the problem of decomposing a graph into $n$ connected factors},
+J.~London Math.\ Soc.\ \textbf{36} (1961), 221--230.
+
+\bibitem{WestWu2012}
+D.~B.~West and H.~Wu,
+\emph{Packing of Steiner trees and $S$-connectors in graphs},
+J.~Combin.\ Theory Ser.~B \textbf{102} (2012), no.~1, 186--205.
+
+\bibitem{Zeng2026}
+J.~A.~Zeng,
+\emph{On the extension theorem for packing Steiner forests},
+arXiv:2603.16956v2 (2026).
+
+\end{thebibliography}
+
+\end{document}

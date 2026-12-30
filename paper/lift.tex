@@ -1,0 +1,47 @@
+\begin{figure}[htbp]
+\centering\small
+\setlength{\unitlength}{1pt}
+\begin{picture}(400,135)
+\put(0,119){\makebox(166,12){(a) Contracted graph $G/A$}}
+\put(214,119){\makebox(180,12){(b) Expanded shore $A$}}
+\newcommand{\dotat}[2]{\put(#1,#2){\makebox(0,0){$\bullet$}}}
+\newcommand{\labat}[3]{\put(#1,#2){\makebox(0,0){$#3$}}}
+\newcommand{\outside}{%
+ \put(25,24){\line(0,1){64}}\labat{10}{56}{\times 5}
+ \dotat{25}{88}\dotat{25}{24}\labat{15}{90}{p}\labat{15}{23}{q}}
+\put(5,0){\begin{picture}(166,112)
+\outside
+\qbezier(25,88)(84,108)(141,56)
+\qbezier(25,88)(84,95)(141,56)
+\qbezier(25,24)(84,4)(141,56)
+\qbezier(25,24)(84,17)(141,56)
+\linethickness{1.25pt}
+\qbezier(25,88)(84,62)(141,56)
+\qbezier(25,24)(84,50)(141,56)
+\dotat{141}{56}\labat{155}{56}{s_A}
+\labat{76}{79}{e}\labat{76}{33}{f}
+\end{picture}}
+\put(215,0){\begin{picture}(180,112)
+\outside
+\multiput(79,4)(0,6){18}{\line(0,1){3}}
+\labat{92}{106}{A}
+\qbezier(25,88)(90,104)(155,88)
+\put(25,88){\line(1,0){130}}
+\qbezier(25,24)(90,8)(155,24)
+\put(25,24){\line(1,0){130}}
+\put(155,24){\line(0,1){64}}\labat{170}{56}{\times 5}
+\dotat{155}{88}\dotat{155}{24}
+\labat{165}{90}{x}\labat{165}{23}{y}
+\linethickness{1.25pt}
+\qbezier(25,88)(65,72)(105,56)
+\qbezier(105,56)(130,72)(155,88)
+\qbezier(105,56)(130,40)(155,24)
+\qbezier(25,24)(90,40)(155,24)
+\dotat{105}{56}\labat{104}{44}{w_e}
+\labat{53}{68}{e}\labat{53}{39}{f}
+\end{picture}}
+\put(181,56){\makebox(22,0){$\longrightarrow$}}
+\end{picture}
+\caption{Lifting across a six-edge cut. The terminals are $p,q,x,y$. Each solid vertical segment represents five parallel edges. The two trees use distinct copies of $pq$ and one bold boundary edge each. The first lifts $e$ by including both $w_ex$ and $w_ey$. The second lifts $f$ at $y$ and uses one copy of $xy$. The other four cut edges remain unused.}
+\label{fig:lift}
+\end{figure}

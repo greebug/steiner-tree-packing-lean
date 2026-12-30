@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "Cite this project by title and release. Jesse VanNewkirk commissioned it. Gemini Neon developed the proofs, Lean and draft. ChatGPT Astra assisted with planning, review and editing."
+title: "Packing Steiner trees under terminal cut conditions"
+type: software
+authors:
+  - name: "Steiner tree packing project"
+abstract: "Lean 4 proofs and an AI-generated research report. The project name denotes the work coordinated by Jesse VanNewkirk, not an institution. See the README for roles."
+version: "1.0.0"
+license:
+  - Apache-2.0
+  - CC-BY-4.0
